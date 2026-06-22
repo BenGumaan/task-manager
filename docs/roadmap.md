@@ -21,10 +21,10 @@ Build a production-style Task Manager application while learning:
 Status: In Progress
 
 Success Criteria:
-- [ ] React project created
-- [ ] FastAPI project created
 - [ ] Repository initialized
 - [ ] README created
+- [ ] React project created
+- [ ] FastAPI project created
 
 ---
 
