@@ -53,3 +53,36 @@ The project is a learning project intended to simulate professional software dev
 - develop acts as integration branch
 - all work starts from feature branches
 - easier future CI/CD implementation
+
+## ADR-003
+
+### Decision
+
+Use pnpm as the package manager for the frontend.
+
+### Context
+
+The project is organized as a monorepo and aims to use modern tooling while remaining easy to maintain.
+
+### Consequences
+
+- Faster dependency installation
+- Shared package store across projects
+- Better fit for monorepo development
+- Team members will need pnpm installed
+
+## ADR-004
+
+### Decision
+
+Use a simple type-based folder structure initially.
+
+### Context
+
+The application is small, and organizing by technical responsibility keeps navigation straightforward. As the codebase grows and features become more complex, the structure may evolve toward feature-based organization.
+
+### Consequences
+
+Easy to understand for new contributors.
+Minimal upfront complexity.
+Possible future refactor if features become large.
