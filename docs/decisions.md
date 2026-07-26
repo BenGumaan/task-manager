@@ -86,3 +86,20 @@ The application is small, and organizing by technical responsibility keeps navig
 Easy to understand for new contributors.
 Minimal upfront complexity.
 Possible future refactor if features become large.
+
+## ADR-005
+
+### Decision
+
+Restructure folders only when they have enough responsibility or complexity to justify separation.
+
+### Context
+
+The project is intentionally starting with a simple architecture to optimize readability and learning. As the application grows, folders may be reorganized to better reflect responsibilities.
+
+### Consequences
+
+Compact project structure.
+Easy to understand for new contributors.
+Possible future refactor if features become large.
+Avoid premature abstraction.
