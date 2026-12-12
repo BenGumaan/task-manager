@@ -1,0 +1,28 @@
+# --- Secrets: never commit these. Only .env.example (with fake values) is allowed. ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# --- Node / frontend ---
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+
+# --- Editors and operating systems ---
+.DS_Store
+Thumbs.db
+*.swp
