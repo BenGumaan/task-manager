@@ -235,7 +235,7 @@ pytest settings), app skeleton (`main.py` with `/health`), first GitHub Actions 
 
 - [ ] You can explain what Pydantic does, what `Depends` does, and the difference between 404 and 422
 - [ ] `uv run pytest` passes; `uv run ruff check .` and `uv run mypy .` show no errors
-- [ ] CI is green on GitHub for your first pull request
+- [x] CI is green on GitHub for your first pull request
 
 ---
 
