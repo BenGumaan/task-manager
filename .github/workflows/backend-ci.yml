@@ -1,0 +1,53 @@
+# GitHub Actions workflow: GitHub runs these steps on its own computers ("runners").
+name: Backend CI
+
+# When does this workflow run?
+on:
+  pull_request:          # on every pull request
+  push:
+    branches: [main]     # and after every merge to main
+
+# The workflow only needs to read the code. Give it no extra rights (safe default).
+permissions:
+  contents: read
+
+# When you push again to the same pull request, stop the old (now useless) run.
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, type check and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend   # run every command inside the backend/ folder
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true                       # reuse downloaded packages between runs
+          cache-dependency-glob: backend/uv.lock   # a new cache only when uv.lock changes
+
+      - name: Install Python and dependencies
+        # uv reads .python-version and installs Python 3.14.
+        # --locked: fail if uv.lock does not match pyproject.toml (you forgot to commit uv.lock).
+        run: uv sync --locked
+
+      - name: Lint (Ruff)
+        run: uv run ruff check .
+
+      - name: Check formatting (Ruff)
+        run: uv run ruff format --check .
+
+      - name: Type check (mypy)
+        run: uv run mypy .
+
+      - name: Run tests with coverage (pytest)
+        run: uv run pytest --cov

@@ -1,0 +1,80 @@
+# pyproject.toml is the Python version of package.json.
+# It lists the project, its dependencies, and the settings for our tools.
+
+[project]
+name = "task-manager-backend"
+version = "0.1.0"
+description = "Task Manager REST API, built with FastAPI"
+requires-python = ">=3.14"
+# Packages the app needs to run (like "dependencies" in package.json).
+# "fastapi[standard]" also installs uvicorn (the web server) and httpx (used by TestClient).
+dependencies = [
+    "fastapi[standard]>=0.168.0",
+]
+
+# Packages we only need during development (like "devDependencies").
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.7",
+]
+
+[tool.uv]
+# This is an application, not a library that we publish.
+# So uv does not need to build and install it as a package.
+package = false
+
+# ---------------------------------------------------------------------------
+# Ruff: linter (finds problems) and formatter (like ESLint + Prettier together)
+# ---------------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+# Each code is a group of rules:
+#   E, W = style errors (pycodestyle)   F   = real bugs, e.g. unused imports (pyflakes)
+#   I    = sorted imports                N   = naming conventions (pep8-naming)
+#   UP   = use modern Python syntax      B   = common bugs (bugbear)
+#   SIM  = simpler code                  S   = security problems (bandit)
+#   RUF  = Ruff's own rules
+select = ["E", "W", "F", "I", "N", "UP", "B", "SIM", "S", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# S101 warns about `assert`. In normal code that is correct, but tests use `assert` on purpose.
+"tests/**" = ["S101"]
+
+# ---------------------------------------------------------------------------
+# mypy: checks the type hints (like `tsc --noEmit` for TypeScript)
+# ---------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.14"
+# strict = like "strict": true in tsconfig.json. Every function needs type hints.
+strict = true
+# The Pydantic plugin helps mypy understand Pydantic models better.
+plugins = ["pydantic.mypy"]
+
+# ---------------------------------------------------------------------------
+# pytest: the test runner (like Vitest or Jest)
+# ---------------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Add the backend folder to the import path, so tests can do `from app.main import app`.
+pythonpath = ["."]
+# -ra: show a short summary of skipped and failed tests at the end.
+# --strict-markers / --strict-config: give an error on typos in markers or config.
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+
+# ---------------------------------------------------------------------------
+# coverage: used by `uv run pytest --cov`
+# ---------------------------------------------------------------------------
+[tool.coverage.run]
+source = ["app"]
+# Also check that both sides of every `if` are tested, not only every line.
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

@@ -141,23 +141,23 @@ Claude Code all work.
 > **Important:** keep your code in the Linux file system (`~/code/...`), **not** in `/mnt/c/...`.
 > Files on the Windows drive are much slower in WSL and can cause permission problems.
 
-- [ ] **WSL2 + Ubuntu.** Open PowerShell as Administrator and run `wsl --install`. Restart the
+- [x] **WSL2 + Ubuntu.** Open PowerShell as Administrator and run `wsl --install`. Restart the
   computer. Open "Ubuntu" from the Start menu and choose a Linux username and password.
   Check with `wsl -l -v` (in PowerShell): the VERSION must be `2`.
-- [ ] **Update Ubuntu and install basic tools** (in the Ubuntu terminal):
+- [x] **Update Ubuntu and install basic tools** (in the Ubuntu terminal):
   ```bash
   sudo apt update && sudo apt upgrade -y
   sudo apt install -y build-essential git curl unzip
   ```
-- [ ] **VS Code.** Install VS Code on Windows and the **WSL** extension. Then, in Ubuntu,
+- [x] **VS Code.** Install VS Code on Windows and the **WSL** extension. Then, in Ubuntu,
   `code .` opens VS Code connected to Linux. Install these extensions "in WSL": Python, Ruff,
   ESLint, Prettier, Container Tools (Docker), YAML, Kubernetes.
-- [ ] **Docker Desktop for Windows.** Settings → General: turn on "Use the WSL 2 based engine".
+- [x] **Docker Desktop for Windows.** Settings → General: turn on "Use the WSL 2 based engine".
   Settings → Resources → WSL integration: turn it on for Ubuntu. Test in Ubuntu:
   ```bash
   docker run hello-world
   ```
-- [ ] **Git and GitHub SSH key:**
+- [x] **Git and GitHub SSH key:**
   ```bash
   git config --global user.name "Your Name"
   git config --global user.email "you@example.com"
@@ -167,22 +167,22 @@ Claude Code all work.
   ssh -T git@github.com        # test the connection
   ```
   Never share the private key (`id_ed25519` without `.pub`).
-- [ ] **uv and Python 3.14:**
+- [x] **uv and Python 3.14:**
   ```bash
   curl -LsSf https://astral.sh/uv/install.sh | sh
   # close and reopen the terminal
   uv python install 3.14
   uv --version
   ```
-- [ ] **Node.js 26 LTS with nvm.** Install nvm with the install command from
+- [x] **Node.js 26 LTS with nvm.** Install nvm with the install command from
   https://github.com/nvm-sh/nvm (section "Installing and Updating"). Reopen the terminal, then:
   ```bash
   nvm install 26
   node -v && npm -v
   ```
-- [ ] **Claude Code inside Ubuntu** (not in PowerShell). Follow https://code.claude.com/docs/en/setup,
+- [x] **Claude Code inside Ubuntu** (not in PowerShell). Follow https://code.claude.com/docs/en/setup,
   section "Install in WSL". Test with `claude --version`.
-- [ ] **Create the project** and copy these two files into it:
+- [x] **Create the project** and copy these two files into it:
   ```bash
   mkdir -p ~/code/task-manager && cd ~/code/task-manager
   git init
@@ -202,9 +202,9 @@ You install kubectl and kind later, in Phase 7.
 
 **Done when:**
 
-- [ ] These all work in Ubuntu: `docker run hello-world`, `uv run --python 3.14 python --version`,
+- [x] These all work in Ubuntu: `docker run hello-world`, `uv run --python 3.14 python --version`,
   `node -v`, `git --version`, `claude --version`
-- [ ] Your repository is on GitHub with `CLAUDE.md` and `ROADMAP.md`
+- [x] Your repository is on GitHub with `CLAUDE.md` and `ROADMAP.md`
 
 ---
 
