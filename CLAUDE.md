@@ -38,9 +38,12 @@ It runs with Docker Compose for development and on Kubernetes (kind) for deploym
 Some commands are planned and work only after their phase is built. Update this list when the
 project changes.
 
-- Backend tests: `cd backend && uv run pytest`
+- First setup: `cp .env.example .env` (then change the password in `.env`)
+- Database (dev): `docker compose up -d db` (PostgreSQL 18; data stays in the `db-data` volume)
+- Backend tests (need the database running): `cd backend && uv run pytest`
 - Backend checks: `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy .`
 - Database migrations: `cd backend && uv run alembic upgrade head`
+- New migration: `cd backend && uv run alembic revision --autogenerate -m "..."` (always read the file)
 - Frontend checks: `cd frontend && npm run lint && npm run typecheck && npm test`
 - End-to-end tests: `cd frontend && npx playwright test`
 - Full stack: `docker compose up --build`

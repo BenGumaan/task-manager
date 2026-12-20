@@ -9,7 +9,11 @@ requires-python = ">=3.14"
 # Packages the app needs to run (like "dependencies" in package.json).
 # "fastapi[standard]" also installs uvicorn (the web server) and httpx (used by TestClient).
 dependencies = [
+    "alembic>=1.20.1",            # database migrations
     "fastapi[standard]>=0.168.0",
+    "psycopg[binary]>=3.3.10",    # PostgreSQL driver; [binary] includes the compiled C library
+    "pydantic-settings>=2.16.4",  # reads settings from environment variables and .env
+    "sqlalchemy>=2.1.10",         # ORM: Python classes <-> database tables
 ]
 
 # Packages we only need during development (like "devDependencies").
