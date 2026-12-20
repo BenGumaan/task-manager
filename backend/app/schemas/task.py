@@ -1,0 +1,79 @@
+"""Pydantic schemas for tasks: the shape of data that goes in and out of the API.
+
+- TaskCreate: the body of POST /tasks (what the client may send for a new task).
+- TaskUpdate: the body of PATCH /tasks/{id} (every field is optional).
+- TaskRead:   the response body (what the API sends back).
+
+These schemas are separate from the database models (Phase 2), so the API contract
+does not change when the database changes.
+"""
+
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+Status = Literal["todo", "in_progress", "done"]
+Priority = Literal["low", "medium", "high"]
+
+TITLE_MAX_LENGTH = 200
+DESCRIPTION_MAX_LENGTH = 2000
+
+
+class TaskBase(BaseModel):
+    """Fields that every task has. Shared by TaskCreate and TaskRead."""
+
+    # Strip spaces from every string BEFORE the other checks run,
+    # so "   " becomes "" and min_length=1 rejects it.
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    title: str = Field(min_length=1, max_length=TITLE_MAX_LENGTH)
+    description: str | None = Field(default=None, max_length=DESCRIPTION_MAX_LENGTH)
+    priority: Priority = "medium"
+    due_date: date | None = None
+
+
+class TaskCreate(TaskBase):
+    """Request body for creating a task.
+
+    It has no `id` (the server creates it) and no `status` (a new task is always "todo").
+    """
+
+    # Pydantic merges this with the parent config, so stripping still works.
+    model_config = ConfigDict(extra="forbid")
+
+
+class TaskUpdate(BaseModel):
+    """Request body for a partial update (PATCH). Every field is optional.
+
+    "Field not sent" means "do not change it". Use model_dump(exclude_unset=True)
+    to get only the fields the client really sent.
+    """
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    title: str | None = Field(default=None, min_length=1, max_length=TITLE_MAX_LENGTH)
+    description: str | None = Field(default=None, max_length=DESCRIPTION_MAX_LENGTH)
+    priority: Priority | None = None
+    status: Status | None = None
+    due_date: date | None = None
+
+    @field_validator("title", "priority", "status")
+    @classmethod
+    def reject_null[T](cls, value: T | None) -> T:
+        """Reject an explicit null for fields that a task must always have.
+
+        A validator does not run for default values, only for values the client sent.
+        So "not sent" is still allowed, but {"title": null} is a 422 error.
+        description and due_date may be null: that clears them.
+        """
+        if value is None:
+            raise ValueError("this field cannot be null")
+        return value
+
+
+class TaskRead(TaskBase):
+    """Response body: a stored task, as the API returns it."""
+
+    id: int
+    status: Status
