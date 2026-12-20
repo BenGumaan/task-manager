@@ -2,10 +2,16 @@
 
 from fastapi import FastAPI
 
+from app.routes import tasks
+
+API_PREFIX = "/api/v1"
+
 app = FastAPI(
     title="Task Manager API",
     version="0.1.0",
 )
+
+app.include_router(tasks.router, prefix=API_PREFIX)
 
 
 @app.get("/health", tags=["health"])

@@ -10,6 +10,19 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.services import tasks as task_service
+
+
+@pytest.fixture(autouse=True)
+def empty_task_store() -> Iterator[None]:
+    """Give every test an empty task store, so tests never share data.
+
+    autouse=True: pytest runs this for every test, without the test asking for it.
+    The code after `yield` runs after the test, so the store is also clean afterwards.
+    """
+    task_service.clear_tasks()
+    yield
+    task_service.clear_tasks()
 
 
 @pytest.fixture
