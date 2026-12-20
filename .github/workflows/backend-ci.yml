@@ -25,6 +25,30 @@ jobs:
       run:
         working-directory: backend   # run every command inside the backend/ folder
 
+    # A PostgreSQL 18 container that runs next to the job, like `docker compose up db`.
+    # These are throwaway CI-only credentials, not real secrets.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: task_manager
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: task_manager
+        ports:
+          - 5432:5432
+        # Wait until PostgreSQL accepts connections before the steps start.
+        options: >-
+          --health-cmd "pg_isready -U task_manager -d task_manager"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # The app and the tests read these (there is no .env file in CI).
+    # The tests create the task_manager_test database themselves.
+    env:
+      DATABASE_URL: postgresql+psycopg://task_manager:ci-only-password@localhost:5432/task_manager
+      TEST_DATABASE_URL: postgresql+psycopg://task_manager:ci-only-password@localhost:5432/task_manager_test
+
     steps:
       - name: Get the code
         uses: actions/checkout@v7
@@ -48,6 +72,13 @@ jobs:
 
       - name: Type check (mypy)
         run: uv run mypy .
+
+      - name: Apply database migrations (Alembic)
+        run: uv run alembic upgrade head
+
+      - name: Check that the models and migrations match (Alembic)
+        # Fails when someone changed a model but forgot to create a migration.
+        run: uv run alembic check
 
       - name: Run tests with coverage (pytest)
         run: uv run pytest --cov

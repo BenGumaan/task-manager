@@ -1,0 +1,36 @@
+# Docker Compose: starts the services that the app needs during development.
+#
+#   docker compose up -d db     start PostgreSQL in the background
+#   docker compose ps           show the status (wait for "healthy")
+#   docker compose logs db      show the database logs
+#   docker compose down         stop it (your data stays in the volume)
+#
+# Compose reads the variables like ${POSTGRES_USER} from the .env file next to this file.
+# Copy .env.example to .env first.
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      # The ":?" syntax stops Compose with a clear error when a variable is missing.
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+    ports:
+      # Only on 127.0.0.1, so other computers on your network cannot reach the database.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # PostgreSQL 18 images store data under /var/lib/postgresql (not .../data as in
+      # older versions). The named volume keeps the data when the container is removed.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # "healthy" means PostgreSQL accepts connections, not only that the container runs.
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  db-data:
