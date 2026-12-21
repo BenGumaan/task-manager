@@ -95,27 +95,28 @@ def test_create_task_rejects_invalid_body(client: TestClient, body: dict[str, An
     response = client.post(TASKS_URL, json=body)
 
     assert response.status_code == 422
-    assert client.get(TASKS_URL).json() == []  # Nothing was stored.
+    assert client.get(TASKS_URL).json()["total"] == 0  # Nothing was stored.
 
 
 # --- GET /tasks ----------------------------------------------------------------------
+# Filtering, search, sorting and pagination are tested in test_task_list.py.
 
 
 def test_list_tasks_is_empty_at_start(client: TestClient) -> None:
     response = client.get(TASKS_URL)
 
     assert response.status_code == 200
-    assert response.json() == []
+    assert response.json() == {"items": [], "total": 0, "limit": 20, "offset": 0}
 
 
-def test_list_tasks_returns_all_tasks_oldest_first(client: TestClient) -> None:
+def test_list_tasks_returns_newest_first_by_default(client: TestClient) -> None:
     first = create_task(client, title="First")
     second = create_task(client, title="Second")
 
     response = client.get(TASKS_URL)
 
     assert response.status_code == 200
-    assert response.json() == [first, second]
+    assert response.json()["items"] == [second, first]
 
 
 # --- GET /tasks/{id} -----------------------------------------------------------------

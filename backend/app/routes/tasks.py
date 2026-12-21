@@ -10,11 +10,11 @@ JSON and sends only the fields that TaskRead has.
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path, status
+from fastapi import APIRouter, HTTPException, Path, Query, status
 
 from app.db.session import DbSession
 from app.models.task import Task
-from app.schemas.task import TaskCreate, TaskRead, TaskUpdate
+from app.schemas.task import TaskCreate, TaskListParams, TaskPage, TaskRead, TaskUpdate
 from app.services import tasks as task_service
 from app.services.tasks import TaskNotFoundError
 
@@ -35,10 +35,19 @@ def create_task(data: TaskCreate, db: DbSession) -> Task:
     return task_service.create_task(db, data)
 
 
-@router.get("", response_model=list[TaskRead])
-def list_tasks(db: DbSession) -> list[Task]:
-    """Return all tasks, oldest first."""
-    return task_service.list_tasks(db)
+@router.get("", response_model=TaskPage)
+def list_tasks(db: DbSession, params: Annotated[TaskListParams, Query()]) -> TaskPage:
+    """Return one page of tasks: filter by status or priority, search the title, and sort.
+
+    Default: newest first, 20 tasks per page.
+    """
+    tasks, total = task_service.list_tasks(db, params)
+    return TaskPage(
+        items=[TaskRead.model_validate(task) for task in tasks],
+        total=total,
+        limit=params.limit,
+        offset=params.offset,
+    )
 
 
 @router.get("/{task_id}", response_model=TaskRead)

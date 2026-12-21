@@ -9,12 +9,24 @@ inside a transaction that is rolled back.
 """
 
 import uuid
+from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, asc, case, desc, func, select
 from sqlalchemy.orm import Session
 
 from app.models.task import Task
-from app.schemas.task import TaskCreate, TaskUpdate
+from app.schemas.task import SortField, TaskCreate, TaskListParams, TaskUpdate
+
+# Sort priority by importance, not alphabetically ("high" < "low" < "medium").
+_PRIORITY_RANK = case({"low": 1, "medium": 2, "high": 3}, value=Task.priority)
+
+# What each `sort` value from the URL means in SQL.
+_SORT_COLUMNS: dict[SortField, ColumnElement[Any]] = {
+    "created_at": Task.created_at.expression,
+    "due_date": Task.due_date.expression,
+    "priority": _PRIORITY_RANK,
+    "title": func.lower(Task.title),  # Not case-sensitive: "apple" before "Banana".
+}
 
 
 class TaskNotFoundError(Exception):
@@ -37,12 +49,30 @@ def create_task(db: Session, data: TaskCreate) -> Task:
     return task
 
 
-def list_tasks(db: Session) -> list[Task]:
-    """Return all tasks, oldest first.
+def list_tasks(db: Session, params: TaskListParams) -> tuple[list[Task], int]:
+    """Return one page of tasks and the total number of tasks that match the filters."""
+    query = select(Task)
+    if params.status is not None:
+        query = query.where(Task.status == params.status)
+    if params.priority is not None:
+        query = query.where(Task.priority == params.priority)
+    if params.search is not None:
+        # ILIKE '%text%'. autoescape: a "%" or "_" in the search text is a normal character,
+        # not a wildcard.
+        query = query.where(Task.title.icontains(params.search, autoescape=True))
 
-    UUIDv7 ids start with the creation time, so ordering by id is ordering by age.
-    """
-    return list(db.scalars(select(Task).order_by(Task.id)))
+    # Count before limit/offset, so the client knows how many pages there are.
+    total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
+
+    direction = asc if params.order == "asc" else desc
+    query = query.order_by(
+        direction(_SORT_COLUMNS[params.sort]).nulls_last(),  # Tasks without due date last.
+        # Tie-breaker: tasks with the same value always come in the same order, so a task
+        # never shows up on two pages. UUIDv7 ids follow the creation order.
+        direction(Task.id),
+    )
+    tasks = db.scalars(query.limit(params.limit).offset(params.offset)).all()
+    return list(tasks), total
 
 
 def get_task(db: Session, task_id: uuid.UUID) -> Task:

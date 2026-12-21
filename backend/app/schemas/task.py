@@ -86,3 +86,44 @@ class TaskRead(TaskBase):
     status: Status
     created_at: datetime
     updated_at: datetime
+
+
+# --- Listing: query parameters and the paged response ---------------------------------
+
+SortField = Literal["created_at", "due_date", "priority", "title"]
+SortOrder = Literal["asc", "desc"]
+
+DEFAULT_PAGE_SIZE = 20
+MAX_PAGE_SIZE = 100
+
+
+class TaskListParams(BaseModel):
+    """Query parameters of GET /tasks, for example: ?status=todo&sort=due_date&limit=10.
+
+    FastAPI reads them from the URL because the route uses Annotated[TaskListParams, Query()].
+    extra="forbid": an unknown parameter (a typo like ?stauts=todo) is a 422, not ignored.
+    """
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    status: Status | None = None
+    priority: Priority | None = None
+    search: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=TITLE_MAX_LENGTH,
+        description="Only tasks whose title contains this text (not case-sensitive)",
+    )
+    sort: SortField = "created_at"
+    order: SortOrder = "desc"
+    limit: int = Field(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
+    offset: int = Field(default=0, ge=0)
+
+
+class TaskPage(BaseModel):
+    """One page of tasks, plus the information that a client needs to show pagination."""
+
+    items: list[TaskRead]
+    total: int = Field(description="How many tasks match the filters, on all pages together")
+    limit: int
+    offset: int
