@@ -3,3 +3,7 @@
 Import every model here, for example `from app.models.task import Task`.
 Alembic imports this package, so it can see all tables when it autogenerates migrations.
 """
+
+from app.models.task import Task
+
+__all__ = ["Task"]
