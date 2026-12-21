@@ -25,7 +25,6 @@ from alembic import command
 from app.core.config import get_settings
 from app.db.session import get_db
 from app.main import app
-from app.services import tasks as task_service
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 
@@ -97,18 +96,6 @@ def db_session(db_engine: Engine) -> Iterator[Session]:
         finally:
             session.close()
             transaction.rollback()
-
-
-@pytest.fixture(autouse=True)
-def empty_task_store() -> Iterator[None]:
-    """Give every test an empty in-memory task store, so tests never share data.
-
-    Remove this fixture when the task service uses the database: then db_session's
-    rollback does the same job.
-    """
-    task_service.clear_tasks()
-    yield
-    task_service.clear_tasks()
 
 
 @pytest.fixture

@@ -1,14 +1,19 @@
 """API tests for /api/v1/tasks.
 
 Every test talks to the app over HTTP (through TestClient), so it checks the route,
-the service and the schemas together. The autouse fixture in conftest.py empties the
-task store before each test.
+the service, the schemas and the database together. Each test runs in a database
+transaction that is rolled back afterwards (see tests/conftest.py).
 """
 
+import uuid
 from typing import Any
+from unittest.mock import ANY
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.models.task import Task
 
 TASKS_URL = "/api/v1/tasks"
 
@@ -25,6 +30,11 @@ def create_task(client: TestClient, **fields: Any) -> dict[str, Any]:
     return body
 
 
+def unknown_id() -> str:
+    """A valid UUID that no task has."""
+    return str(uuid.uuid4())
+
+
 # --- POST /tasks ---------------------------------------------------------------------
 
 
@@ -32,21 +42,38 @@ def test_create_task_returns_201_with_server_defaults(client: TestClient) -> Non
     response = client.post(TASKS_URL, json={"title": "  Buy milk  ", "due_date": "2026-12-31"})
 
     assert response.status_code == 201
-    assert response.json() == {
-        "id": 1,
+    body = response.json()
+    assert body == {
+        "id": ANY,
         "title": "Buy milk",
         "description": None,
         "priority": "medium",
         "status": "todo",
         "due_date": "2026-12-31",
+        "created_at": ANY,
+        "updated_at": ANY,
     }
+    assert uuid.UUID(body["id"]).version == 7  # Created by PostgreSQL's uuidv7().
+    assert body["created_at"] is not None
+
+
+def test_create_task_stores_the_task_in_the_database(
+    client: TestClient, db_session: Session
+) -> None:
+    created = create_task(client, title="Saved for real")
+
+    task = db_session.get(Task, uuid.UUID(created["id"]))
+
+    assert task is not None
+    assert task.title == "Saved for real"
+    assert "Saved for real" in repr(task)
 
 
 def test_create_task_gives_each_task_a_new_id(client: TestClient) -> None:
     first = create_task(client)
     second = create_task(client)
 
-    assert second["id"] == first["id"] + 1
+    assert first["id"] != second["id"]
 
 
 @pytest.mark.parametrize(
@@ -61,34 +88,35 @@ def test_create_task_gives_each_task_a_new_id(client: TestClient) -> None:
         pytest.param({"title": "Ok", "priority": "urgent"}, id="unknown priority"),
         pytest.param({"title": "Ok", "due_date": "2026-13-01"}, id="invalid date"),
         pytest.param({"title": "Ok", "status": "done"}, id="client sets status"),
-        pytest.param({"title": "Ok", "id": 42}, id="client sets id"),
+        pytest.param({"title": "Ok", "id": unknown_id()}, id="client sets id"),
     ],
 )
 def test_create_task_rejects_invalid_body(client: TestClient, body: dict[str, Any]) -> None:
     response = client.post(TASKS_URL, json=body)
 
     assert response.status_code == 422
-    assert client.get(TASKS_URL).json() == []  # Nothing was stored.
+    assert client.get(TASKS_URL).json()["total"] == 0  # Nothing was stored.
 
 
 # --- GET /tasks ----------------------------------------------------------------------
+# Filtering, search, sorting and pagination are tested in test_task_list.py.
 
 
 def test_list_tasks_is_empty_at_start(client: TestClient) -> None:
     response = client.get(TASKS_URL)
 
     assert response.status_code == 200
-    assert response.json() == []
+    assert response.json() == {"items": [], "total": 0, "limit": 20, "offset": 0}
 
 
-def test_list_tasks_returns_all_tasks_ordered_by_id(client: TestClient) -> None:
+def test_list_tasks_returns_newest_first_by_default(client: TestClient) -> None:
     first = create_task(client, title="First")
     second = create_task(client, title="Second")
 
     response = client.get(TASKS_URL)
 
     assert response.status_code == 200
-    assert response.json() == [first, second]
+    assert response.json()["items"] == [second, first]
 
 
 # --- GET /tasks/{id} -----------------------------------------------------------------
@@ -104,13 +132,15 @@ def test_get_task_returns_the_task(client: TestClient) -> None:
 
 
 def test_get_task_returns_404_for_unknown_id(client: TestClient) -> None:
-    response = client.get(f"{TASKS_URL}/999")
+    task_id = unknown_id()
+
+    response = client.get(f"{TASKS_URL}/{task_id}")
 
     assert response.status_code == 404
-    assert response.json() == {"detail": "Task 999 not found"}
+    assert response.json() == {"detail": f"Task {task_id} not found"}
 
 
-@pytest.mark.parametrize("bad_id", ["abc", "0", "-1"])
+@pytest.mark.parametrize("bad_id", ["abc", "123", "0"])
 def test_get_task_rejects_invalid_id(client: TestClient, bad_id: str) -> None:
     response = client.get(f"{TASKS_URL}/{bad_id}")
 
@@ -126,7 +156,8 @@ def test_update_task_changes_only_the_sent_fields(client: TestClient) -> None:
     response = client.patch(f"{TASKS_URL}/{created['id']}", json={"status": "done"})
 
     assert response.status_code == 200
-    assert response.json() == {**created, "status": "done"}
+    # updated_at may change; every other field must stay the same.
+    assert response.json() == {**created, "status": "done", "updated_at": ANY}
 
 
 def test_update_task_stores_the_change(client: TestClient) -> None:
@@ -158,7 +189,8 @@ def test_update_task_can_clear_optional_fields(client: TestClient) -> None:
         pytest.param({"status": None}, id="null status"),
         pytest.param({"title": "   "}, id="only spaces"),
         pytest.param({"status": "finished"}, id="unknown status"),
-        pytest.param({"id": 42}, id="client sets id"),
+        pytest.param({"id": unknown_id()}, id="client sets id"),
+        pytest.param({"created_at": "2020-01-01T00:00:00Z"}, id="client sets created_at"),
     ],
 )
 def test_update_task_rejects_invalid_body(client: TestClient, body: dict[str, Any]) -> None:
@@ -171,7 +203,7 @@ def test_update_task_rejects_invalid_body(client: TestClient, body: dict[str, An
 
 
 def test_update_task_returns_404_for_unknown_id(client: TestClient) -> None:
-    response = client.patch(f"{TASKS_URL}/999", json={"title": "New title"})
+    response = client.patch(f"{TASKS_URL}/{unknown_id()}", json={"title": "New title"})
 
     assert response.status_code == 404
 
@@ -190,6 +222,6 @@ def test_delete_task_returns_204_and_removes_the_task(client: TestClient) -> Non
 
 
 def test_delete_task_returns_404_for_unknown_id(client: TestClient) -> None:
-    response = client.delete(f"{TASKS_URL}/999")
+    response = client.delete(f"{TASKS_URL}/{unknown_id()}")
 
     assert response.status_code == 404

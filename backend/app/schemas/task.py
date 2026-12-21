@@ -4,11 +4,12 @@
 - TaskUpdate: the body of PATCH /tasks/{id} (every field is optional).
 - TaskRead:   the response body (what the API sends back).
 
-These schemas are separate from the database models (Phase 2), so the API contract
-does not change when the database changes.
+These schemas are separate from the database model (app/models/task.py), so the API
+contract does not change when the database changes.
 """
 
-from datetime import date
+import uuid
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -73,7 +74,56 @@ class TaskUpdate(BaseModel):
 
 
 class TaskRead(TaskBase):
-    """Response body: a stored task, as the API returns it."""
+    """Response body: a stored task, as the API returns it.
 
-    id: int
+    from_attributes=True: Pydantic can read the values from a SQLAlchemy Task object
+    (task.title, task.status, ...), not only from a dict.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
     status: Status
+    created_at: datetime
+    updated_at: datetime
+
+
+# --- Listing: query parameters and the paged response ---------------------------------
+
+SortField = Literal["created_at", "due_date", "priority", "title"]
+SortOrder = Literal["asc", "desc"]
+
+DEFAULT_PAGE_SIZE = 20
+MAX_PAGE_SIZE = 100
+
+
+class TaskListParams(BaseModel):
+    """Query parameters of GET /tasks, for example: ?status=todo&sort=due_date&limit=10.
+
+    FastAPI reads them from the URL because the route uses Annotated[TaskListParams, Query()].
+    extra="forbid": an unknown parameter (a typo like ?stauts=todo) is a 422, not ignored.
+    """
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    status: Status | None = None
+    priority: Priority | None = None
+    search: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=TITLE_MAX_LENGTH,
+        description="Only tasks whose title contains this text (not case-sensitive)",
+    )
+    sort: SortField = "created_at"
+    order: SortOrder = "desc"
+    limit: int = Field(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
+    offset: int = Field(default=0, ge=0)
+
+
+class TaskPage(BaseModel):
+    """One page of tasks, plus the information that a client needs to show pagination."""
+
+    items: list[TaskRead]
+    total: int = Field(description="How many tasks match the filters, on all pages together")
+    limit: int
+    offset: int
