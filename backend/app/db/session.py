@@ -5,7 +5,9 @@
 """
 
 from collections.abc import Iterator
+from typing import Annotated
 
+from fastapi import Depends
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -30,3 +32,8 @@ def get_db() -> Iterator[Session]:
     """
     with SessionLocal() as session:
         yield session
+
+
+# A reusable type for routes: `def my_route(db: DbSession)` instead of repeating
+# `db: Annotated[Session, Depends(get_db)]` in every route.
+DbSession = Annotated[Session, Depends(get_db)]

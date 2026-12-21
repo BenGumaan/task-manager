@@ -4,11 +4,12 @@
 - TaskUpdate: the body of PATCH /tasks/{id} (every field is optional).
 - TaskRead:   the response body (what the API sends back).
 
-These schemas are separate from the database models (Phase 2), so the API contract
-does not change when the database changes.
+These schemas are separate from the database model (app/models/task.py), so the API
+contract does not change when the database changes.
 """
 
-from datetime import date
+import uuid
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -73,7 +74,15 @@ class TaskUpdate(BaseModel):
 
 
 class TaskRead(TaskBase):
-    """Response body: a stored task, as the API returns it."""
+    """Response body: a stored task, as the API returns it.
 
-    id: int
+    from_attributes=True: Pydantic can read the values from a SQLAlchemy Task object
+    (task.title, task.status, ...), not only from a dict.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
     status: Status
+    created_at: datetime
+    updated_at: datetime
