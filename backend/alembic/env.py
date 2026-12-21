@@ -15,8 +15,11 @@ from app.db.base import Base
 config = context.config
 
 # Set up logging from the [logger_*] sections in alembic.ini.
+# disable_existing_loggers=False: keep the app's loggers working. The tests run the
+# migrations inside the same Python process as the app, and the default (True) would
+# silence every logger that already exists, for example the one in app/main.py.
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # Use the URL that the caller set (the tests set the test database URL). Otherwise use
 # DATABASE_URL from the settings. "%" must be doubled, because the config is an INI file.
