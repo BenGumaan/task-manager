@@ -5,6 +5,8 @@ and errors back into HTTP. All business logic lives in app.services.tasks.
 
 The service returns SQLAlchemy Task objects. `response_model=TaskRead` turns them into
 JSON and sends only the fields that TaskRead has.
+
+Every route needs a logged-in user (CurrentUser) and only works with the tasks of that user.
 """
 
 import uuid
@@ -14,6 +16,7 @@ from fastapi import APIRouter, HTTPException, Path, Query, status
 
 from app.db.session import DbSession
 from app.models.task import Task
+from app.routes.dependencies import CurrentUser
 from app.schemas.task import TaskCreate, TaskListParams, TaskPage, TaskRead, TaskUpdate
 from app.services import tasks as task_service
 from app.services.tasks import TaskNotFoundError
@@ -30,18 +33,20 @@ def _not_found(error: TaskNotFoundError) -> HTTPException:
 
 
 @router.post("", response_model=TaskRead, status_code=status.HTTP_201_CREATED)
-def create_task(data: TaskCreate, db: DbSession) -> Task:
+def create_task(data: TaskCreate, db: DbSession, current_user: CurrentUser) -> Task:
     """Create a new task. It always starts with status "todo"."""
-    return task_service.create_task(db, data)
+    return task_service.create_task(db, current_user.id, data)
 
 
 @router.get("", response_model=TaskPage)
-def list_tasks(db: DbSession, params: Annotated[TaskListParams, Query()]) -> TaskPage:
+def list_tasks(
+    db: DbSession, current_user: CurrentUser, params: Annotated[TaskListParams, Query()]
+) -> TaskPage:
     """Return one page of tasks: filter by status or priority, search the title, and sort.
 
     Default: newest first, 20 tasks per page.
     """
-    tasks, total = task_service.list_tasks(db, params)
+    tasks, total = task_service.list_tasks(db, current_user.id, params)
     return TaskPage(
         items=[TaskRead.model_validate(task) for task in tasks],
         total=total,
@@ -51,27 +56,29 @@ def list_tasks(db: DbSession, params: Annotated[TaskListParams, Query()]) -> Tas
 
 
 @router.get("/{task_id}", response_model=TaskRead)
-def get_task(task_id: TaskId, db: DbSession) -> Task:
+def get_task(task_id: TaskId, db: DbSession, current_user: CurrentUser) -> Task:
     """Return one task."""
     try:
-        return task_service.get_task(db, task_id)
+        return task_service.get_task(db, current_user.id, task_id)
     except TaskNotFoundError as error:
         raise _not_found(error) from None
 
 
 @router.patch("/{task_id}", response_model=TaskRead)
-def update_task(task_id: TaskId, data: TaskUpdate, db: DbSession) -> Task:
+def update_task(
+    task_id: TaskId, data: TaskUpdate, db: DbSession, current_user: CurrentUser
+) -> Task:
     """Change only the fields that the client sends."""
     try:
-        return task_service.update_task(db, task_id, data)
+        return task_service.update_task(db, current_user.id, task_id, data)
     except TaskNotFoundError as error:
         raise _not_found(error) from None
 
 
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_task(task_id: TaskId, db: DbSession) -> None:
+def delete_task(task_id: TaskId, db: DbSession, current_user: CurrentUser) -> None:
     """Delete one task. The response has no body."""
     try:
-        task_service.delete_task(db, task_id)
+        task_service.delete_task(db, current_user.id, task_id)
     except TaskNotFoundError as error:
         raise _not_found(error) from None

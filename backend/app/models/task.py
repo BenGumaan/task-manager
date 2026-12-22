@@ -9,7 +9,7 @@ import uuid
 from datetime import date, datetime
 from typing import get_args
 
-from sqlalchemy import CheckConstraint, Date, DateTime, String, func, text
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -34,6 +34,12 @@ class Task(Base):
 
     # uuidv7() (new in PostgreSQL 18) starts with the time, so new ids sort after old ids.
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+
+    # Every task belongs to one user. CASCADE: deleting a user also deletes their tasks.
+    # The index makes "all tasks of this user" fast; PostgreSQL does not add it by itself.
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
 
     title: Mapped[str] = mapped_column(String(TITLE_MAX_LENGTH))
     description: Mapped[str | None] = mapped_column(String(DESCRIPTION_MAX_LENGTH))

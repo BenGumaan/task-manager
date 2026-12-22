@@ -1,0 +1,46 @@
+"""User service: registration and login. Like the task service, it knows nothing about HTTP."""
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.security import hash_password, verify_password
+from app.models.user import User
+from app.schemas.user import UserCreate
+
+# Checked when the email is unknown, so that login takes the same time as with a real user.
+# Otherwise an attacker could measure which email addresses have an account.
+_DUMMY_HASH = hash_password("not-a-real-password")
+
+
+class EmailAlreadyRegisteredError(Exception):
+    """Raised when an account with this email already exists."""
+
+
+class InvalidCredentialsError(Exception):
+    """Raised when the email or the password is wrong. It does not say which one."""
+
+
+def register_user(db: Session, data: UserCreate) -> User:
+    """Create a user. Raise EmailAlreadyRegisteredError if the email is taken."""
+    user = User(email=data.email, hashed_password=hash_password(data.password.get_secret_value()))
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError as error:
+        # The unique constraint decides. Checking with a SELECT first is not enough: two
+        # requests at the same moment could both see that the email is free.
+        db.rollback()
+        raise EmailAlreadyRegisteredError("Email is already registered") from error
+    db.refresh(user)
+    return user
+
+
+def authenticate_user(db: Session, email: str, password: str) -> User:
+    """Return the user if email and password are correct, or raise InvalidCredentialsError."""
+    user = db.scalar(select(User).where(User.email == email.lower()))
+    hashed_password = user.hashed_password if user is not None else _DUMMY_HASH
+    password_is_correct = verify_password(password, hashed_password)
+    if user is None or not password_is_correct:
+        raise InvalidCredentialsError("Incorrect email or password")
+    return user

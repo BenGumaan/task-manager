@@ -6,6 +6,7 @@ transaction that is rolled back afterwards (see tests/conftest.py).
 """
 
 import uuid
+from collections.abc import Callable
 from typing import Any
 from unittest.mock import ANY
 
@@ -16,6 +17,12 @@ from sqlalchemy.orm import Session
 from app.models.task import Task
 
 TASKS_URL = "/api/v1/tasks"
+
+
+@pytest.fixture
+def client(login_as: Callable[[str], TestClient]) -> TestClient:
+    """In this file, `client` is logged in: every task endpoint needs a user."""
+    return login_as("owner@example.com")
 
 
 def create_task(client: TestClient, **fields: Any) -> dict[str, Any]:

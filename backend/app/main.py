@@ -3,11 +3,13 @@
 import logging
 
 from fastapi import FastAPI, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.core.config import get_settings
 from app.db.session import DbSession
-from app.routes import tasks
+from app.routes import auth, tasks, users
 
 API_PREFIX = "/api/v1"
 
@@ -18,6 +20,17 @@ app = FastAPI(
     version="0.1.0",
 )
 
+# Browsers block calls from another origin (another host or port) unless the API allows it.
+# The frontend (http://localhost:5173) and the API (http://localhost:8000) differ in port.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_settings().cors_origins,
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+
+app.include_router(auth.router, prefix=API_PREFIX)
+app.include_router(users.router, prefix=API_PREFIX)
 app.include_router(tasks.router, prefix=API_PREFIX)
 
 

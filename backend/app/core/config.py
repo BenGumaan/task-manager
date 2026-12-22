@@ -8,6 +8,7 @@ over values in .env, so CI and Kubernetes can set them without a .env file.
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The .env file lives in the repository root, next to compose.yaml:
@@ -26,6 +27,15 @@ class Settings(BaseSettings):
     database_url: str
     # Only the tests use this one.
     test_database_url: str | None = None
+
+    # Signs the access tokens. Anyone who has this key can log in as any user.
+    # SecretStr shows "**********" in logs and errors instead of the real value.
+    secret_key: SecretStr = Field(min_length=32)
+    access_token_expire_minutes: int = Field(default=30, gt=0)
+
+    # Websites that may call this API from a browser (CORS). Empty = none.
+    # In .env this is a JSON list: CORS_ORIGINS=["http://localhost:5173"]
+    cors_origins: list[str] = []
 
 
 @lru_cache
