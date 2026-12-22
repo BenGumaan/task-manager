@@ -1,11 +1,18 @@
 """Tests for GET /api/v1/tasks: filtering, search, sorting and pagination."""
 
+from collections.abc import Callable
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 TASKS_URL = "/api/v1/tasks"
+
+
+@pytest.fixture
+def client(login_as: Callable[[str], TestClient]) -> TestClient:
+    """In this file, `client` is logged in: every task endpoint needs a user."""
+    return login_as("owner@example.com")
 
 
 def create_tasks(client: TestClient, *bodies: dict[str, Any]) -> None:

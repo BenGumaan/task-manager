@@ -12,19 +12,22 @@ Database tests run against a real PostgreSQL test database (TEST_DATABASE_URL):
    even when the code under test calls commit().
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 from alembic.config import Config
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
 from alembic import command
 from app.core.config import get_settings
+from app.core.security import create_access_token
 from app.db.session import get_db
 from app.main import app
+from app.models.user import User
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 
@@ -99,14 +102,35 @@ def db_session(db_engine: Engine) -> Iterator[Session]:
 
 
 @pytest.fixture
-def client(db_session: Session) -> Iterator[TestClient]:
-    """A test client that sends HTTP requests to the app without a real server.
-
-    Every route that asks for `Depends(get_db)` gets the test session instead of a real one.
-    """
+def test_app(db_session: Session) -> Iterator[FastAPI]:
+    """The app, but every route that uses `Depends(get_db)` gets the test session."""
     app.dependency_overrides[get_db] = lambda: db_session
-    try:
-        with TestClient(app) as test_client:
-            yield test_client
-    finally:
-        app.dependency_overrides.clear()
+    yield app
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def client(test_app: FastAPI) -> Iterator[TestClient]:
+    """A test client that is NOT logged in. It needs no real server."""
+    with TestClient(test_app) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def login_as(test_app: FastAPI, db_session: Session) -> Callable[[str], TestClient]:
+    """A function that creates a user and returns a client that is logged in as that user.
+
+    Call it twice to test with two users:
+        sara = login_as("sara@example.com")
+        omar = login_as("omar@example.com")
+    """
+
+    def _login_as(email: str) -> TestClient:
+        # These tests do not use the password, so skip the (slow) hashing.
+        user = User(email=email, hashed_password="not-a-real-hash")
+        db_session.add(user)
+        db_session.commit()
+        token = create_access_token(user.id)
+        return TestClient(test_app, headers={"Authorization": f"Bearer {token}"})
+
+    return _login_as

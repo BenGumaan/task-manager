@@ -6,6 +6,9 @@ It raises TaskNotFoundError, and the route turns that into a 404.
 Every function gets the database session as its first parameter. The route receives
 the session from FastAPI (Depends(get_db)) and passes it on. Tests pass a session
 inside a transaction that is rolled back.
+
+Every function also gets the owner_id of the logged-in user and only touches tasks of that
+user. A task of another user raises TaskNotFoundError, as if it does not exist.
 """
 
 import uuid
@@ -37,21 +40,21 @@ class TaskNotFoundError(Exception):
         self.task_id = task_id
 
 
-def create_task(db: Session, data: TaskCreate) -> Task:
+def create_task(db: Session, owner_id: uuid.UUID, data: TaskCreate) -> Task:
     """Store a new task and return it.
 
     The database creates the id, the status ("todo") and the timestamps.
     """
-    task = Task(**data.model_dump())
+    task = Task(**data.model_dump(), owner_id=owner_id)
     db.add(task)
     db.commit()
     db.refresh(task)  # Load the values that the database created (id, status, timestamps).
     return task
 
 
-def list_tasks(db: Session, params: TaskListParams) -> tuple[list[Task], int]:
-    """Return one page of tasks and the total number of tasks that match the filters."""
-    query = select(Task)
+def list_tasks(db: Session, owner_id: uuid.UUID, params: TaskListParams) -> tuple[list[Task], int]:
+    """Return one page of the user's tasks and the total number that match the filters."""
+    query = select(Task).where(Task.owner_id == owner_id)
     if params.status is not None:
         query = query.where(Task.status == params.status)
     if params.priority is not None:
@@ -75,20 +78,20 @@ def list_tasks(db: Session, params: TaskListParams) -> tuple[list[Task], int]:
     return list(tasks), total
 
 
-def get_task(db: Session, task_id: uuid.UUID) -> Task:
-    """Return one task. Raise TaskNotFoundError if it does not exist."""
-    task = db.get(Task, task_id)
+def get_task(db: Session, owner_id: uuid.UUID, task_id: uuid.UUID) -> Task:
+    """Return one task. Raise TaskNotFoundError if this user has no task with this id."""
+    task = db.scalar(select(Task).where(Task.id == task_id, Task.owner_id == owner_id))
     if task is None:
         raise TaskNotFoundError(task_id)
     return task
 
 
-def update_task(db: Session, task_id: uuid.UUID, data: TaskUpdate) -> Task:
+def update_task(db: Session, owner_id: uuid.UUID, task_id: uuid.UUID, data: TaskUpdate) -> Task:
     """Change only the fields the client sent, and return the updated task.
 
     Raise TaskNotFoundError if the task does not exist.
     """
-    task = get_task(db, task_id)
+    task = get_task(db, owner_id, task_id)
     for field, value in data.model_dump(exclude_unset=True).items():
         setattr(task, field, value)
     db.commit()
@@ -96,8 +99,8 @@ def update_task(db: Session, task_id: uuid.UUID, data: TaskUpdate) -> Task:
     return task
 
 
-def delete_task(db: Session, task_id: uuid.UUID) -> None:
+def delete_task(db: Session, owner_id: uuid.UUID, task_id: uuid.UUID) -> None:
     """Delete one task. Raise TaskNotFoundError if it does not exist."""
-    task = get_task(db, task_id)
+    task = get_task(db, owner_id, task_id)
     db.delete(task)
     db.commit()
