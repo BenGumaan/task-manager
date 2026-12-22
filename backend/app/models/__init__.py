@@ -5,5 +5,6 @@ Alembic imports this package, so it can see all tables when it autogenerates mig
 """
 
 from app.models.task import Task
+from app.models.user import User
 
-__all__ = ["Task"]
+__all__ = ["Task", "User"]
