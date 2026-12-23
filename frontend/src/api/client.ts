@@ -2,7 +2,10 @@ import { getToken } from './token'
 
 const API_URL = '/api/v1'
 
-/** The API answered with an error status. `message` is safe to show to the user. */
+/**
+ * A request failed. `message` is safe to show to the user.
+ * `status` is the HTTP status code, or 0 when the server could not be reached.
+ */
 export class ApiError extends Error {
   readonly status: number
 
@@ -40,7 +43,13 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     requestBody = JSON.stringify(body)
   }
 
-  const response = await fetch(API_URL + path, { method, headers, body: requestBody })
+  let response: Response
+  try {
+    response = await fetch(API_URL + path, { method, headers, body: requestBody })
+  } catch {
+    // fetch throws only when there is no answer at all, for example without internet.
+    throw new ApiError(0, 'Could not reach the server. Check your connection and try again.')
+  }
 
   if (!response.ok) {
     throw new ApiError(response.status, await readErrorMessage(response))

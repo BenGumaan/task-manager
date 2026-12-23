@@ -72,3 +72,12 @@ test.each([
   expect(error).toBeInstanceOf(ApiError)
   expect(error).toMatchObject({ status, message })
 })
+
+test('throws a readable ApiError when the server cannot be reached', async () => {
+  fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+
+  const error: unknown = await request('/tasks').catch((reason: unknown) => reason)
+
+  expect(error).toBeInstanceOf(ApiError)
+  expect(error).toMatchObject({ status: 0 })
+})
