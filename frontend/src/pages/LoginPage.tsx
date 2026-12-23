@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type SubmitEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
+
 import { login } from '../api/auth'
 import { saveToken } from '../api/token'
 
@@ -24,7 +25,7 @@ function LoginPage() {
   }
 
   return (
-    <form className="form" onSubmit={handleSubmit}>
+    <form className="form form-narrow" onSubmit={handleSubmit}>
       <h2>Log in</h2>
 
       <label htmlFor="email">Email</label>
@@ -56,6 +57,10 @@ function LoginPage() {
       <button type="submit" disabled={mutation.isPending}>
         Log in
       </button>
+
+      <p>
+        No account yet? <Link to="/register">Create an account</Link>
+      </p>
     </form>
   )
 }
