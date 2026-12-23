@@ -44,7 +44,9 @@ project changes.
 - Backend checks: `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy .`
 - Database migrations: `cd backend && uv run alembic upgrade head`
 - New migration: `cd backend && uv run alembic revision --autogenerate -m "..."` (always read the file)
-- Frontend checks: `cd frontend && npm run lint && npm run typecheck && npm test`
+- Frontend (dev): `cd frontend && npm run dev` (needs the backend: `cd backend && uv run fastapi dev app/main.py`)
+- Frontend checks: `cd frontend && npm run lint && npm run format:check && npm run typecheck && npm test`
+- After a change in the API: `cd frontend && npm run generate:api` (updates `src/api/schema.d.ts`)
 - End-to-end tests: `cd frontend && npx playwright test`
 - Full stack: `docker compose up --build`
 - Kubernetes (dev): `kubectl apply -k k8s/overlays/dev`
