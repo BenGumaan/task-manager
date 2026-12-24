@@ -10,6 +10,7 @@ from app.db.session import DbSession
 from app.models.user import User
 from app.schemas.user import Token, UserCreate, UserRead
 from app.services import users as user_service
+from app.services.login_attempts import TooManyLoginAttemptsError
 from app.services.users import EmailAlreadyRegisteredError, InvalidCredentialsError
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -24,7 +25,11 @@ def register(data: UserCreate, db: DbSession) -> User:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from None
 
 
-@router.post("/login", response_model=Token)
+@router.post(
+    "/login",
+    response_model=Token,
+    responses={status.HTTP_429_TOO_MANY_REQUESTS: {"description": "Too many failed logins"}},
+)
 def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession) -> Token:
     """Check email and password, and return an access token.
 
@@ -32,6 +37,12 @@ def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession) 
     """
     try:
         user = user_service.authenticate_user(db, form.username, form.password)
+    except TooManyLoginAttemptsError as error:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=str(error),
+            headers={"Retry-After": str(error.retry_after)},
+        ) from None
     except InvalidCredentialsError as error:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

@@ -3,7 +3,7 @@
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db.session import get_db
+from app.db.session import engine, get_db
 
 
 def test_get_db_yields_a_working_session_and_closes_it() -> None:
@@ -17,3 +17,8 @@ def test_get_db_yields_a_working_session_and_closes_it() -> None:
     # the session. get_db yields only once, so there is no next value.
     assert next(sessions, None) is None
     assert not session.in_transaction()
+
+
+def test_database_errors_do_not_show_the_values() -> None:
+    """Errors go to the logs, and the values can be private."""
+    assert engine.hide_parameters

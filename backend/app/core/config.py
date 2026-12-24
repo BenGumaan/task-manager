@@ -7,6 +7,7 @@ over values in .env, so CI and Kubernetes can set them without a .env file.
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -36,6 +37,9 @@ class Settings(BaseSettings):
     # Websites that may call this API from a browser (CORS). Empty = none.
     # In .env this is a JSON list: CORS_ORIGINS=["http://localhost:5173"]
     cors_origins: list[str] = []
+
+    # "json" for programs that collect logs, "text" for people during development.
+    log_format: Literal["json", "text"] = "json"
 
 
 @lru_cache

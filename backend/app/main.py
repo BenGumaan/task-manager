@@ -2,17 +2,20 @@
 
 import logging
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import DataError, SQLAlchemyError
 
 from app.core.config import get_settings
+from app.core.logging import REQUEST_ID_HEADER, RequestLogMiddleware, configure_logging
 from app.db.session import DbSession
 from app.routes import auth, tasks, users
 
 API_PREFIX = "/api/v1"
 
+configure_logging(get_settings().log_format)
 logger = logging.getLogger(__name__)
 
 app = FastAPI(
@@ -27,7 +30,25 @@ app.add_middleware(
     allow_origins=get_settings().cors_origins,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
+    expose_headers=[REQUEST_ID_HEADER],
 )
+# The last middleware is the outer one, so it also sees errors in the middleware above.
+app.add_middleware(RequestLogMiddleware)
+
+
+@app.exception_handler(DataError)
+def handle_data_error(_request: Request, _error: DataError) -> JSONResponse:
+    """Return 422 when PostgreSQL cannot store a value, for example text with a zero character.
+
+    The schemas check everything else first. So the log gets a warning: maybe a check is missing.
+    """
+    # Not the error itself: it contains the values from the request, for example an email.
+    logger.warning("PostgreSQL refused a value from the request")
+    return JSONResponse(
+        {"detail": "The request contains text that cannot be stored."},
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+    )
+
 
 app.include_router(auth.router, prefix=API_PREFIX)
 app.include_router(users.router, prefix=API_PREFIX)

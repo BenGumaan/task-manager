@@ -41,6 +41,8 @@ flowchart LR
 Some choices and the reasons for them:
 
 - **Passwords are stored as Argon2 hashes.** Login returns a signed JWT that is valid for 30 minutes.
+- **After 10 failed logins in 15 minutes, an email address has to wait** (`429 Too Many Requests`). The attempts are counted in PostgreSQL, so all copies of the backend share one count. The disadvantage: someone else can block your login for a short time.
+- **The logs are JSON, and every request has an id.** The client gets it in the `X-Request-ID` header, so one id finds all log lines of a request. Emails, passwords and search texts are not logged.
 - **A task of another user returns 404, not 403,** so the API does not show that the task exists.
 - **The frontend types are generated from the API.** CI fails when they are out of date, so the frontend and the backend cannot drift apart.
 - **The backend tests use a real PostgreSQL database,** because SQLite behaves differently. Each test runs in a transaction that is rolled back.
