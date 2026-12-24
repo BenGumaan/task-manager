@@ -3,7 +3,7 @@ import { useState, type SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { login } from '../api/auth'
-import { saveToken } from '../api/token'
+import { hasLoginExpired, saveToken } from '../api/token'
 
 function LoginPage() {
   const [email, setEmail] = useState('')
@@ -25,8 +25,14 @@ function LoginPage() {
   }
 
   return (
-    <form className="form form-narrow" onSubmit={handleSubmit}>
+    <form className="card form auth-card" onSubmit={handleSubmit}>
       <h2>Log in</h2>
+
+      {hasLoginExpired() && !mutation.isError && (
+        <p className="notice" role="status">
+          Your login has expired. Please log in again.
+        </p>
+      )}
 
       <label htmlFor="email">Email</label>
       <input
@@ -54,7 +60,7 @@ function LoginPage() {
         </p>
       )}
 
-      <button type="submit" disabled={mutation.isPending}>
+      <button type="submit" className="primary" disabled={mutation.isPending}>
         Log in
       </button>
 

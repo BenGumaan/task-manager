@@ -20,7 +20,7 @@ function TaskFilterBar({ view, onChange }: TaskFilterBarProps) {
 
   return (
     <div className="row filters">
-      <form role="search" className="row" onSubmit={handleSearch}>
+      <form role="search" className="row search" onSubmit={handleSearch}>
         <input
           type="search"
           aria-label="Search in titles"

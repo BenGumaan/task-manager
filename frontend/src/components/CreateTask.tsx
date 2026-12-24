@@ -32,7 +32,9 @@ function CreateTask() {
         error={mutation.error}
         onSubmit={handleSubmit}
       />
-      <p role="status">{mutation.isSuccess && `Added: ${mutation.data.title}`}</p>
+      <p role="status" className="hint">
+        {mutation.isSuccess && `Added: ${mutation.data.title}`}
+      </p>
     </section>
   )
 }
