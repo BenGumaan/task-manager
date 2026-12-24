@@ -150,6 +150,7 @@ GitHub Actions checks every pull request:
 
 - **Backend and frontend:** lint, format, types, tests, and whether the migrations and the generated API types are up to date
 - **Docker images:** build both images, start the whole app, run the end-to-end tests in a browser, and scan the images with Trivy. Serious security problems that have a fix stop the pipeline.
+- **Kubernetes:** create a kind cluster, deploy the same images, and run the end-to-end tests again
 
 After a merge to `main`, the tested images are published to the GitHub Container Registry. The tag is the full Git commit, so every version can be found and deployed again. Dependabot opens pull requests for updates every week.
 
@@ -187,7 +188,3 @@ k8s/
   overlays/dev/ what is different for the kind cluster
 compose.yaml    the whole app: database, migrations, backend and frontend
 ```
-
-## Next steps
-
-- Deploy to Kubernetes automatically in CI
