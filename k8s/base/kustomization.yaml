@@ -1,0 +1,20 @@
+# The parts of the app that are the same in every environment.
+# An overlay (for example overlays/dev) adds what is different: secrets, image versions, ...
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - database.yaml
+  - migrate.yaml
+  - backend.yaml
+  - frontend.yaml
+  - gateway.yaml
+
+# Normal settings. Kustomize adds a hash of the content to the name (app-config-7b9f...).
+# So when a setting changes, the name changes, and Kubernetes restarts the pods that use it.
+configMapGenerator:
+  - name: app-config
+    literals:
+      - POSTGRES_USER=task_manager
+      - POSTGRES_DB=task_manager
+      - ACCESS_TOKEN_EXPIRE_MINUTES=30

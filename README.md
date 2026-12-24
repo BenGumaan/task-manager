@@ -23,7 +23,7 @@ A full-stack web app to manage your tasks, built with FastAPI, PostgreSQL, React
 | Database | PostgreSQL 18 |
 | Frontend | React 19, TypeScript, Vite, TanStack Query, React Router |
 | Tests | pytest, Vitest, React Testing Library |
-| Infrastructure | Docker, Docker Compose, nginx |
+| Infrastructure | Docker, Docker Compose, nginx, Kubernetes (kind), Kustomize, Envoy Gateway |
 | Code quality | Ruff, mypy, ESLint, Prettier, GitHub Actions |
 
 ## Architecture
@@ -90,6 +90,36 @@ npm run dev
 
 Open <http://localhost:5173>. The API documentation is at <http://localhost:8000/docs>.
 
+## Run it on Kubernetes
+
+You need Docker, [kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation) and [kubectl](https://kubernetes.io/docs/tasks/tools/). kind runs a Kubernetes cluster inside Docker. This script creates the cluster, builds the images and deploys the app:
+
+```bash
+./k8s/deploy-dev.sh
+```
+
+Open <http://localhost:8081>. Run the script again after a change. To see what is running:
+
+```bash
+kubectl --context kind-task-manager --namespace task-manager get pods
+```
+
+```mermaid
+flowchart LR
+    Browser --> Gateway["Gateway<br>(Envoy)"]
+    Gateway -->|"/"| Frontend["frontend<br>2 pods"]
+    Gateway -->|"/api"| Backend["backend<br>2 pods"]
+    Backend --> DB[("db<br>StatefulSet")]
+    Migrate["migrate<br>Job"] --> DB
+```
+
+- **Updates without downtime:** a new pod must be ready before an old one stops.
+- **Migrations first:** new backend pods wait until the `migrate` Job has updated the database.
+- **When the database is down,** the backend pods get no requests, but they do not restart.
+- **All app pods follow the strictest Kubernetes security rules** (`restricted`).
+
+`kind delete cluster --name task-manager` removes the cluster **and its data**.
+
 ## Run the tests
 
 The backend tests need the development database (`docker compose up -d --wait db`). They use their own test database, so your data is safe.
@@ -139,10 +169,13 @@ frontend/
   src/api/      API client and generated types
   src/pages/    one component per page
   src/components/
+k8s/
+  base/         the app on Kubernetes, the same for every environment
+  overlays/dev/ what is different for the kind cluster
 compose.yaml    the whole app: database, migrations, backend and frontend
 ```
 
 ## Next steps
 
 - End-to-end tests with Playwright
-- Deployment on Kubernetes
+- Deploy to Kubernetes automatically in CI
