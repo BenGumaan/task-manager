@@ -3,7 +3,7 @@
 
 [project]
 name = "task-manager-backend"
-version = "0.1.0"
+version = "1.0.0"
 description = "Task Manager REST API, built with FastAPI"
 requires-python = ">=3.14"
 # Packages the app needs to run (like "dependencies" in package.json).

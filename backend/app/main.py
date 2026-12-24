@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="Task Manager API",
-    version="0.1.0",
+    version="1.0.0",
 )
 
 # Browsers block calls from another origin (another host or port) unless the API allows it.
