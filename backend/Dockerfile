@@ -29,6 +29,10 @@ FROM python:3.14-slim
 ENV PYTHONUNBUFFERED=1
 ENV PATH="/app/.venv/bin:$PATH"
 
+# The running app never installs packages, so it does not need pip. Less software in the
+# image means fewer security problems.
+RUN pip uninstall --yes --root-user-action=ignore pip
+
 # A normal user without root rights. Kubernetes can check a number, but not a name.
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 
