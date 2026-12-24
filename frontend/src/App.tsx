@@ -33,12 +33,15 @@ function Layout({ showLogout = false }: { showLogout?: boolean }) {
   return (
     <>
       <header className="header">
-        <h1>Task Manager</h1>
-        {showLogout && (
-          <button type="button" onClick={() => logout(queryClient)}>
-            Log out
-          </button>
-        )}
+        <div className="header-content">
+          <img src="/favicon.svg" alt="" className="logo" />
+          <h1>Task Manager</h1>
+          {showLogout && (
+            <button type="button" onClick={() => logout(queryClient)}>
+              Log out
+            </button>
+          )}
+        </div>
       </header>
       <main>
         <Outlet />

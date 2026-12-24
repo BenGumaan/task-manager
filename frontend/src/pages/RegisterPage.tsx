@@ -34,7 +34,7 @@ function RegisterPage() {
   }
 
   return (
-    <form className="form form-narrow" onSubmit={handleSubmit}>
+    <form className="card form auth-card" onSubmit={handleSubmit}>
       <h2>Create an account</h2>
 
       <label htmlFor="email">Email</label>
@@ -59,7 +59,9 @@ function RegisterPage() {
         value={password}
         onChange={(event) => setPassword(event.target.value)}
       />
-      <small id="password-hint">At least 8 characters</small>
+      <small id="password-hint" className="hint">
+        At least 8 characters
+      </small>
 
       {mutation.isError && (
         <p className="error" role="alert">
@@ -67,7 +69,7 @@ function RegisterPage() {
         </p>
       )}
 
-      <button type="submit" disabled={mutation.isPending}>
+      <button type="submit" className="primary" disabled={mutation.isPending}>
         Create account
       </button>
 

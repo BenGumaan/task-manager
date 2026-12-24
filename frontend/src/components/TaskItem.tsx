@@ -54,15 +54,15 @@ function TaskItem({ task }: { task: Task }) {
   }
 
   return (
-    <li className="card">
-      <div className="row">
+    <li className={`card task task-${task.priority}`}>
+      <div className="row task-title">
         <h3 className={task.status === 'done' ? 'done' : undefined}>{task.title}</h3>
         <span className={`badge badge-${task.priority}`}>{PRIORITY_LABELS[task.priority]}</span>
       </div>
       {task.description && <p className="description">{task.description}</p>}
-      {task.due_date && <p>Due: {formatDate(task.due_date)}</p>}
+      {task.due_date && <p className="hint">Due: {formatDate(task.due_date)}</p>}
 
-      <div className="row">
+      <div className="row task-actions">
         <select
           aria-label={`Status of ${task.title}`}
           value={task.status}
@@ -84,6 +84,7 @@ function TaskItem({ task }: { task: Task }) {
         </button>
         <button
           type="button"
+          className="danger"
           aria-label={`Delete ${task.title}`}
           disabled={isPending}
           onClick={handleDelete}

@@ -9,7 +9,7 @@ export function createQueryClient(): QueryClient {
   /** The token expired or is invalid: log out. RequireAuth then shows the login page. */
   function handleError(error: Error) {
     if (error instanceof ApiError && error.status === 401 && getToken()) {
-      logout(queryClient)
+      logout(queryClient, { expired: true })
     }
   }
 
@@ -33,7 +33,7 @@ export function createQueryClient(): QueryClient {
 }
 
 /** Remove the token and all loaded data, so the next user of this tab cannot see it. */
-export function logout(queryClient: QueryClient): void {
-  clearToken()
+export function logout(queryClient: QueryClient, { expired = false } = {}): void {
+  clearToken({ expired })
   queryClient.clear()
 }

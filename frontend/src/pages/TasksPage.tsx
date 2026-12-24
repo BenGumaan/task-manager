@@ -33,7 +33,7 @@ function TasksPage() {
   }
 
   return (
-    <>
+    <div className="tasks-page">
       <CreateTask />
 
       <section>
@@ -63,7 +63,7 @@ function TasksPage() {
           />
         )}
       </section>
-    </>
+    </div>
   )
 }
 
@@ -80,7 +80,7 @@ function TaskList({ data, view, isUpdating, onPageChange }: TaskListProps) {
 
   if (data.total === 0) {
     return (
-      <p>
+      <p className="empty">
         {hasFilters ? 'No tasks match your filters.' : 'You have no tasks yet. Add your first one!'}
       </p>
     )
@@ -95,7 +95,7 @@ function TaskList({ data, view, isUpdating, onPageChange }: TaskListProps) {
       </ul>
 
       {(lastPage > 1 || view.page > 1) && (
-        <nav className="row" aria-label="Pages">
+        <nav className="row pages" aria-label="Pages">
           <button
             type="button"
             disabled={view.page <= 1 || isUpdating}

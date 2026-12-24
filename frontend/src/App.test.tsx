@@ -29,10 +29,11 @@ test('log out removes the token and goes to the login page', async () => {
 
   expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument()
   expect(screen.queryByText('Private task')).not.toBeInTheDocument()
+  expect(screen.queryByText(/Your login has expired/)).not.toBeInTheDocument()
   expect(getToken()).toBeNull()
 })
 
-test('an expired token sends the user to the login page', async () => {
+test('an expired token sends the user to the login page and explains why', async () => {
   saveToken('expired-token')
   const { fetchMock } = fakeTaskApi([])
   fetchMock.mockResolvedValue(
@@ -41,5 +42,6 @@ test('an expired token sends the user to the login page', async () => {
   renderApp('/')
 
   expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('Your login has expired')
   await waitFor(() => expect(getToken()).toBeNull())
 })
