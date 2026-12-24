@@ -1,4 +1,5 @@
-# Pull request:   build both images, start the whole app, test it in a browser, and scan the images.
+# Pull request:   build both images, test the whole app in a browser, scan the images, and
+#                 deploy them to a Kubernetes cluster.
 # Merge to main:  the same, and then publish the images to GHCR (the registry of GitHub).
 name: Docker images
 
@@ -104,23 +105,96 @@ jobs:
           ignore-unfixed: true
           exit-code: 1
 
-      - name: Save the images for the publish job
-        if: github.event_name == 'push'
+      - name: Save the images for the next jobs
         run: docker save task-manager-backend task-manager-frontend | gzip > images.tar.gz
 
       - name: Upload the images
-        if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
           name: images
           path: images.tar.gz
           retention-days: 1
 
+  # Deploys the images from above to a small cluster that exists only during this job. This
+  # finds mistakes in the files in k8s/, which the Docker Compose test does not use.
+  kubernetes:
+    name: Deploy to Kubernetes and test
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Download the images
+        uses: actions/download-artifact@v8
+        with:
+          name: images
+
+      - name: Give the images the tag "dev"
+        run: |
+          docker load --input images.tar.gz
+          docker tag task-manager-backend task-manager-backend:dev
+          docker tag task-manager-frontend task-manager-frontend:dev
+
+      - name: Install kind
+        # A fixed version. The checksum proves that the file is the one we expect.
+        run: |
+          curl --fail --silent --show-error --location --output kind \
+            "https://github.com/kubernetes-sigs/kind/releases/download/$KIND_VERSION/kind-linux-amd64"
+          echo "$KIND_SHA256  kind" | sha256sum --check
+          sudo install kind /usr/local/bin/kind
+        env:
+          KIND_VERSION: v0.33.0
+          KIND_SHA256: aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d
+
+      - name: Create the cluster and deploy the app
+        run: ./k8s/deploy-dev.sh --no-build
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Playwright and its browser
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+
+      - name: Run the end-to-end tests
+        working-directory: frontend
+        run: npm run test:e2e
+        env:
+          E2E_BASE_URL: http://localhost:8081
+
+      - name: Save the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-kubernetes
+          path: frontend/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Show the pods, events and logs
+        if: failure()
+        run: |
+          kubectl get pods --all-namespaces
+          kubectl get events --namespace task-manager --sort-by=.lastTimestamp
+          for app in db migrate backend frontend; do
+            echo "=== $app"
+            kubectl logs --namespace task-manager --selector "app=$app" --all-containers --prefix --tail 100
+          done
+
   # A separate job, because only this one gets the right to publish. It publishes exactly the
   # images that were tested and scanned above, and does not build them again.
   publish:
     name: Publish the images
-    needs: check
+    needs: [check, kubernetes]
     if: github.event_name == 'push' # never for a pull request
     runs-on: ubuntu-latest
     timeout-minutes: 10

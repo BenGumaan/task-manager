@@ -1,12 +1,22 @@
 #!/usr/bin/env bash
 # Builds the images and deploys the whole app to the kind cluster on your computer.
 # You can run it again after every change.
+#
+#   ./k8s/deploy-dev.sh              build the images and deploy
+#   ./k8s/deploy-dev.sh --no-build   deploy the images with the tag "dev" that already exist (CI)
 set -euo pipefail # stop at the first error
 cd "$(dirname "$0")/.."
 
 CLUSTER=task-manager
 ENVOY_GATEWAY_VERSION=v1.10.1
 SECRETS=k8s/overlays/dev/secrets.env
+
+build=true
+case "${1:-}" in
+  "") ;;
+  --no-build) build=false ;;
+  *) echo "Unknown option: $1" >&2 && exit 2 ;;
+esac
 
 # Always name the cluster, so this script can never change another cluster by accident.
 k() { kubectl --context "kind-$CLUSTER" "$@"; }
@@ -23,9 +33,13 @@ if [ ! -f "$SECRETS" ]; then
     "$(openssl rand -hex 16)" "$(openssl rand -hex 32)" > "$SECRETS")
 fi
 
-echo "==> Building the images and loading them into the cluster"
-docker build --quiet --tag task-manager-backend:dev backend
-docker build --quiet --tag task-manager-frontend:dev frontend
+if [ "$build" = true ]; then
+  echo "==> Building the images"
+  docker build --quiet --tag task-manager-backend:dev backend
+  docker build --quiet --tag task-manager-frontend:dev frontend
+fi
+
+echo "==> Loading the images into the cluster"
 kind load docker-image --name "$CLUSTER" task-manager-backend:dev task-manager-frontend:dev
 
 echo "==> Installing Envoy Gateway"
