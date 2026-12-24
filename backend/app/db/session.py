@@ -16,7 +16,11 @@ from app.core.config import get_settings
 # create_engine does not connect yet; it connects on the first query.
 # pool_pre_ping: test a pooled connection before using it, so a database restart
 # does not cause errors on the first requests afterwards.
-engine = create_engine(get_settings().database_url, pool_pre_ping=True)
+# connect_timeout: give up after 3 seconds when the database does not answer. Without it, a
+# request (and the /ready check) can wait for minutes.
+engine = create_engine(
+    get_settings().database_url, pool_pre_ping=True, connect_args={"connect_timeout": 3}
+)
 
 # A factory that creates sessions bound to our engine.
 # expire_on_commit=False: objects keep their loaded values after commit(), so the route

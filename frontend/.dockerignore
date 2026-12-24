@@ -1,0 +1,9 @@
+# Docker installs and builds these itself.
+node_modules/
+dist/
+
+# Not needed in the image.
+coverage/
+.env*
+.dockerignore
+Dockerfile

@@ -1,0 +1,9 @@
+# Ignore everything, and then allow only what the image needs.
+# This way, a new file (for example with a secret) never gets into the image by accident.
+*
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!alembic/
+!app/
+**/__pycache__/
