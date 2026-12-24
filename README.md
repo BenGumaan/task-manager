@@ -2,6 +2,7 @@
 
 [![Backend CI](https://github.com/BenGumaan/task-manager/actions/workflows/backend-ci.yml/badge.svg?branch=main)](https://github.com/BenGumaan/task-manager/actions/workflows/backend-ci.yml)
 [![Frontend CI](https://github.com/BenGumaan/task-manager/actions/workflows/frontend-ci.yml/badge.svg?branch=main)](https://github.com/BenGumaan/task-manager/actions/workflows/frontend-ci.yml)
+[![Docker images](https://github.com/BenGumaan/task-manager/actions/workflows/images.yml/badge.svg?branch=main)](https://github.com/BenGumaan/task-manager/actions/workflows/images.yml)
 
 A full-stack web app to manage your tasks, built with FastAPI, PostgreSQL, React and TypeScript.
 
@@ -101,6 +102,15 @@ cd backend && uv run pytest --cov
 cd frontend && npm test
 ```
 
+## CI pipeline
+
+GitHub Actions checks every pull request:
+
+- **Backend and frontend:** lint, format, types, tests, and whether the migrations and the generated API types are up to date
+- **Docker images:** build both images, start the whole app, and scan the images with Trivy. Serious security problems that have a fix stop the pipeline.
+
+After a merge to `main`, the tested images are published to the GitHub Container Registry. The tag is the full Git commit, so every version can be found and deployed again. Dependabot opens pull requests for updates every week.
+
 ## API overview
 
 All paths start with `/api/v1`. Every request except register and login needs the header `Authorization: Bearer <token>`.
@@ -134,6 +144,5 @@ compose.yaml    the whole app: database, migrations, backend and frontend
 
 ## Next steps
 
-- Build, scan and publish the Docker images in CI
 - End-to-end tests with Playwright
 - Deployment on Kubernetes

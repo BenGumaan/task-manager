@@ -1,0 +1,125 @@
+# Pull request:   build both images, start the whole app, and scan the images.
+# Merge to main:  the same, and then publish the images to GHCR (the registry of GitHub).
+name: Docker images
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops the old run. On main, every commit has its own group,
+# so each merge gets its images.
+concurrency:
+  group: images-${{ github.head_ref || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Build, test and scan the images
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Create the .env file
+        # The same steps as in the README. The values are random and only for this run.
+        run: |
+          cp .env.example .env
+          sed -i "s/^SECRET_KEY=.*/SECRET_KEY=$(openssl rand -hex 32)/" .env
+          sed -i "s/change-me/$(openssl rand -hex 16)/" .env
+
+      - name: Build the images
+        # No cache on purpose: every build installs the newest security fixes.
+        run: docker compose build
+
+      - name: Start the whole app
+        # --wait: continue when all services are healthy, and fail when one is not.
+        run: docker compose up --detach --wait --wait-timeout 120
+
+      - name: Check the app through nginx
+        # Creating an account only works when nginx, the backend, the migrations and the
+        # database all work together. --fail: an HTTP error stops the job.
+        run: |
+          curl --fail --silent --show-error --output /dev/null http://localhost:8080/login
+          curl --fail --silent --show-error http://localhost:8080/api/v1/auth/register \
+            --json '{"email": "ci@example.com", "password": "ci-only-password"}'
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose logs
+
+      # Fails only for serious problems that already have a fix, so there is always something
+      # you can do: update the package or the base image.
+      # The long number is a commit. Unlike a tag, nobody can change what it points to.
+      - name: Scan the backend image (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: task-manager-backend
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: 1
+
+      - name: Scan the frontend image (Trivy)
+        if: success() || failure() # also show these results when the backend scan failed
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: task-manager-frontend
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: 1
+
+      - name: Save the images for the publish job
+        if: github.event_name == 'push'
+        run: docker save task-manager-backend task-manager-frontend | gzip > images.tar.gz
+
+      - name: Upload the images
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: images
+          path: images.tar.gz
+          retention-days: 1
+
+  # A separate job, because only this one gets the right to publish. It publishes exactly the
+  # images that were tested and scanned above, and does not build them again.
+  publish:
+    name: Publish the images
+    needs: check
+    if: github.event_name == 'push' # never for a pull request
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+
+    steps:
+      - name: Download the images
+        uses: actions/download-artifact@v8
+        with:
+          name: images
+
+      - name: Log in to GHCR
+        # GitHub creates this token for each run. It stops working when the job ends.
+        run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push the images
+        # Two tags: the commit (never changes, use it to deploy and to roll back) and
+        # "latest" (moves to the newest image).
+        # ${GITHUB_REPOSITORY,,} is owner/name in lowercase, because GHCR requires that.
+        run: |
+          docker load --input images.tar.gz
+          for name in backend frontend; do
+            image="ghcr.io/${GITHUB_REPOSITORY,,}-$name"
+            for tag in "$GITHUB_SHA" latest; do
+              docker tag "task-manager-$name" "$image:$tag"
+              docker push "$image:$tag"
+            done
+          done
