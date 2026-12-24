@@ -1,0 +1,121 @@
+# One fixed name ("backend") for all backend pods. It divides the requests between the pods
+# that are ready.
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  selector:
+    app: backend # every pod with this label
+  ports:
+    - port: 8000
+---
+# A Deployment keeps the right number of pods running, and replaces them during an update.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  replicas: 2 # when one pod stops, the other one still answers
+  selector:
+    matchLabels:
+      app: backend
+  strategy:
+    rollingUpdate:
+      # An update without downtime: first start one new pod, and stop an old one only when
+      # the new one is ready.
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      # An init container runs before the app. This one waits until the migrate Job has updated
+      # the tables, so new code never runs with old tables.
+      initContainers:
+        - name: wait-for-migrations
+          image: task-manager-backend
+          command:
+            - sh
+            - -c
+            - until alembic current --check-heads; do echo "Waiting for the migrations"; sleep 2; done
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: POSTGRES_PASSWORD
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: SECRET_KEY
+            # $(NAME) inserts the value of another variable. "db" is the name of the Service.
+            - name: DATABASE_URL
+              value: postgresql+psycopg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@db:5432/$(POSTGRES_DB)
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+      containers:
+        - name: backend
+          image: task-manager-backend
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: POSTGRES_PASSWORD
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: SECRET_KEY
+            # $(NAME) inserts the value of another variable. "db" is the name of the Service.
+            - name: DATABASE_URL
+              value: postgresql+psycopg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@db:5432/$(POSTGRES_DB)
+          # Ready? If not, the pod gets no requests, but it keeps running.
+          readinessProbe:
+            httpGet: { path: /ready, port: 8000 }
+            periodSeconds: 5
+            timeoutSeconds: 5
+          # Alive? If not (3 times), Kubernetes restarts the container. This must not check the
+          # database: a restart of the backend does not repair the database.
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+          lifecycle:
+            # During an update, some requests still arrive for a moment. Wait before stopping.
+            preStop:
+              sleep: { seconds: 5 }
+          resources:
+            # requests: what the pod needs. Kubernetes uses it to choose a node.
+            # limits: with more memory than this, the container is stopped (OOMKilled).
+            # Checking one password (Argon2) uses 64 MB, so leave room for a few logins at once.
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]

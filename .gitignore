@@ -30,3 +30,6 @@ Thumbs.db
 # --- Personal, local-only files ---
 # My learning plan. Claude Code reads it from disk; it does not need to be in Git.
 ROADMAP.md
+
+# --- Kubernetes ---
+k8s/overlays/*/secrets.env

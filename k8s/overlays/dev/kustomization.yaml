@@ -1,0 +1,24 @@
+# The development environment, for the kind cluster on your computer.
+#   ./k8s/deploy-dev.sh             build, load and deploy everything
+#   kubectl apply -k k8s/overlays/dev   only apply the Kubernetes files
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: task-manager
+
+resources:
+  - namespace.yaml
+  - envoy.yaml
+  - ../../base
+
+# The images that you build on your computer. They do not come from a registry.
+images:
+  - name: task-manager-backend
+    newTag: dev
+  - name: task-manager-frontend
+    newTag: dev
+
+# secrets.env is in .gitignore. Copy secrets.env.example to create it.
+secretGenerator:
+  - name: app-secrets
+    envs: [secrets.env]

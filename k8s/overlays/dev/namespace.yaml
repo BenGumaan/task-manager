@@ -1,0 +1,9 @@
+# A namespace is like a folder for everything that belongs to the app.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: task-manager
+  labels:
+    # Kubernetes refuses pods that do not follow the strictest security rules (for example
+    # pods that run as root).
+    pod-security.kubernetes.io/enforce: restricted
