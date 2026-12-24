@@ -4,6 +4,10 @@ dist/
 
 # Not needed in the image.
 coverage/
+e2e/
+playwright.config.ts
+playwright-report/
+test-results/
 .env*
 .dockerignore
 Dockerfile

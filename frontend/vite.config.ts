@@ -10,6 +10,7 @@ export default defineConfig({
     },
   },
   test: {
+    include: ['src/**/*.test.{ts,tsx}'], // the tests in e2e/ are for Playwright
     environment: 'jsdom', // a simulated browser, so tests can render components
     setupFiles: './src/test/setup.ts',
     restoreMocks: true,

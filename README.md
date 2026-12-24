@@ -22,7 +22,7 @@ A full-stack web app to manage your tasks, built with FastAPI, PostgreSQL, React
 | Backend | Python 3.14, FastAPI, Pydantic, SQLAlchemy 2, Alembic |
 | Database | PostgreSQL 18 |
 | Frontend | React 19, TypeScript, Vite, TanStack Query, React Router |
-| Tests | pytest, Vitest, React Testing Library |
+| Tests | pytest, Vitest, React Testing Library, Playwright |
 | Infrastructure | Docker, Docker Compose, nginx, Kubernetes (kind), Kustomize, Envoy Gateway |
 | Code quality | Ruff, mypy, ESLint, Prettier, GitHub Actions |
 
@@ -132,12 +132,22 @@ cd backend && uv run pytest --cov
 cd frontend && npm test
 ```
 
+The end-to-end tests use a real browser and the whole app. `e2e:up` starts a separate copy of the app on http://localhost:8090 with its own empty database, so your data is safe. `e2e:down` removes that copy and its database.
+
+```bash
+cd frontend
+npx playwright install --with-deps --only-shell chromium   # only the first time
+npm run e2e:up
+npm run test:e2e
+npm run e2e:down
+```
+
 ## CI pipeline
 
 GitHub Actions checks every pull request:
 
 - **Backend and frontend:** lint, format, types, tests, and whether the migrations and the generated API types are up to date
-- **Docker images:** build both images, start the whole app, and scan the images with Trivy. Serious security problems that have a fix stop the pipeline.
+- **Docker images:** build both images, start the whole app, run the end-to-end tests in a browser, and scan the images with Trivy. Serious security problems that have a fix stop the pipeline.
 
 After a merge to `main`, the tested images are published to the GitHub Container Registry. The tag is the full Git commit, so every version can be found and deployed again. Dependabot opens pull requests for updates every week.
 
@@ -169,6 +179,7 @@ frontend/
   src/api/      API client and generated types
   src/pages/    one component per page
   src/components/
+  e2e/          end-to-end tests with Playwright
 k8s/
   base/         the app on Kubernetes, the same for every environment
   overlays/dev/ what is different for the kind cluster
@@ -177,5 +188,4 @@ compose.yaml    the whole app: database, migrations, backend and frontend
 
 ## Next steps
 
-- End-to-end tests with Playwright
 - Deploy to Kubernetes automatically in CI
