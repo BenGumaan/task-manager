@@ -47,7 +47,7 @@ project changes.
 - Frontend (dev): `cd frontend && npm run dev` (needs the backend: `cd backend && uv run fastapi dev app/main.py`)
 - Frontend checks: `cd frontend && npm run lint && npm run format:check && npm run typecheck && npm test`
 - After a change in the API: `cd frontend && npm run generate:api` (updates `src/api/schema.d.ts`)
-- End-to-end tests: `cd frontend && npx playwright test`
+- End-to-end tests: `cd frontend && npm run e2e:up && npm run test:e2e && npm run e2e:down` (a separate copy of the app on port 8090)
 - Full stack: `docker compose up --build`
 - Kubernetes (dev): `./k8s/deploy-dev.sh` (cluster, images and app; http://localhost:8081)
 - Only the Kubernetes files: `kubectl apply -k k8s/overlays/dev` (delete the `migrate` Job first if it changed)
