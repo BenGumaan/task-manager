@@ -10,8 +10,8 @@ test('a new user can create, finish and delete a task', async ({ page }) => {
 
   const status = page.getByLabel('Status of Buy milk')
   await status.selectOption('Done')
-  // The list is enabled again when the server has saved the change.
-  await expect(status).toBeEnabled()
+  // The page shows "Done" only after the server has answered, so it is safe to reload now.
+  await expect(status).toHaveValue('done')
   await page.reload() // Now the data comes from the database, not from the memory of the page.
   await expect(status).toHaveValue('done')
 
