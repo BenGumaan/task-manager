@@ -18,8 +18,13 @@ from app.core.config import get_settings
 # does not cause errors on the first requests afterwards.
 # connect_timeout: give up after 3 seconds when the database does not answer. Without it, a
 # request (and the /ready check) can wait for minutes.
+# hide_parameters: errors do not show the values of a query, because errors go to the logs and
+# the values can be an email address or a password hash.
 engine = create_engine(
-    get_settings().database_url, pool_pre_ping=True, connect_args={"connect_timeout": 3}
+    get_settings().database_url,
+    pool_pre_ping=True,
+    hide_parameters=True,
+    connect_args={"connect_timeout": 3},
 )
 
 # A factory that creates sessions bound to our engine.

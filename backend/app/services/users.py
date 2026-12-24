@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.security import hash_password, verify_password
 from app.models.user import User
 from app.schemas.user import UserCreate
+from app.services.login_attempts import clear_attempts, start_attempt
 
 # Checked when the email is unknown, so that login takes the same time as with a real user.
 # Otherwise an attacker could measure which email addresses have an account.
@@ -37,10 +38,16 @@ def register_user(db: Session, data: UserCreate) -> User:
 
 
 def authenticate_user(db: Session, email: str, password: str) -> User:
-    """Return the user if email and password are correct, or raise InvalidCredentialsError."""
+    """Return the user if email and password are correct, or raise InvalidCredentialsError.
+
+    Raise TooManyLoginAttemptsError after too many failed logins, also when the password is now
+    correct. An unknown email has the same limit, so the limit does not show which emails exist.
+    """
+    start_attempt(db, email)
     user = db.scalar(select(User).where(User.email == email.lower()))
     hashed_password = user.hashed_password if user is not None else _DUMMY_HASH
     password_is_correct = verify_password(password, hashed_password)
     if user is None or not password_is_correct:
         raise InvalidCredentialsError("Incorrect email or password")
+    clear_attempts(db, email)
     return user
