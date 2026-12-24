@@ -22,13 +22,15 @@ A full-stack web app to manage your tasks, built with FastAPI, PostgreSQL, React
 | Database | PostgreSQL 18 |
 | Frontend | React 19, TypeScript, Vite, TanStack Query, React Router |
 | Tests | pytest, Vitest, React Testing Library |
+| Infrastructure | Docker, Docker Compose, nginx |
 | Code quality | Ruff, mypy, ESLint, Prettier, GitHub Actions |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Browser["Browser<br>React app"] -->|"HTTP + JSON<br>Bearer token"| Routes
+    Browser["Browser<br>React app"] -->|"HTTP + JSON<br>Bearer token"| Nginx["nginx<br>serves the React files"]
+    Nginx -->|"/api"| Routes
     subgraph API["FastAPI backend"]
         Routes["Routes<br>HTTP"] --> Services["Services<br>business logic"] --> Models["Models<br>SQLAlchemy"]
     end
@@ -41,10 +43,11 @@ Some choices and the reasons for them:
 - **A task of another user returns 404, not 403,** so the API does not show that the task exists.
 - **The frontend types are generated from the API.** CI fails when they are out of date, so the frontend and the backend cannot drift apart.
 - **The backend tests use a real PostgreSQL database,** because SQLite behaves differently. Each test runs in a transaction that is rolled back.
+- **The containers run without root rights,** and only nginx and the database open a port, both only on your own computer.
 
 ## Run it on your computer
 
-You need [Docker](https://docs.docker.com/get-started/get-docker/), [uv](https://docs.astral.sh/uv/getting-started/installation/) and [Node.js 26](https://nodejs.org/). The commands are for Linux, macOS or WSL.
+You only need [Docker](https://docs.docker.com/get-started/get-docker/). The commands are for Linux, macOS or WSL.
 
 **1. Create the settings file** with a random password and secret key:
 
@@ -54,7 +57,19 @@ sed -i.bak "s/^SECRET_KEY=.*/SECRET_KEY=$(openssl rand -hex 32)/" .env
 sed -i.bak "s/change-me/$(openssl rand -hex 16)/" .env && rm .env.bak
 ```
 
-**2. Start the database and the backend:**
+**2. Build and start the app:**
+
+```bash
+docker compose up --build
+```
+
+Open <http://localhost:8080> and create an account. Stop the app with `Ctrl+C`. Your data stays in a Docker volume.
+
+## Develop
+
+For development, run only the database in Docker, so you see every code change immediately. You also need [uv](https://docs.astral.sh/uv/getting-started/installation/) and [Node.js 26](https://nodejs.org/). Create the `.env` file first (step 1 above).
+
+**Database and backend:**
 
 ```bash
 docker compose up -d --wait db
@@ -64,7 +79,7 @@ uv run alembic upgrade head
 uv run fastapi dev app/main.py
 ```
 
-**3. Start the frontend** in a second terminal:
+**Frontend**, in a second terminal:
 
 ```bash
 cd frontend
@@ -72,11 +87,11 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173> and create an account. The API documentation is at <http://localhost:8000/docs>.
+Open <http://localhost:5173>. The API documentation is at <http://localhost:8000/docs>.
 
 ## Run the tests
 
-The backend tests need the database from step 2. They use their own test database, so your data is safe.
+The backend tests need the development database (`docker compose up -d --wait db`). They use their own test database, so your data is safe.
 
 ```bash
 cd backend && uv run pytest --cov
@@ -114,11 +129,11 @@ frontend/
   src/api/      API client and generated types
   src/pages/    one component per page
   src/components/
-compose.yaml    PostgreSQL for development
+compose.yaml    the whole app: database, migrations, backend and frontend
 ```
 
 ## Next steps
 
-- Run the whole app with Docker Compose
+- Build, scan and publish the Docker images in CI
 - End-to-end tests with Playwright
 - Deployment on Kubernetes

@@ -1,12 +1,25 @@
-# Docker Compose: starts the services that the app needs during development.
+# Docker Compose: runs the whole app, or only the database during development.
 #
-#   docker compose up -d db     start PostgreSQL in the background
+#   docker compose up --build   build and start everything: http://localhost:8080
+#   docker compose up -d db     start only PostgreSQL (for development)
 #   docker compose ps           show the status (wait for "healthy")
-#   docker compose logs db      show the database logs
-#   docker compose down         stop it (your data stays in the volume)
+#   docker compose logs backend show the logs of one service
+#   docker compose down         stop everything (your data stays in the volume)
 #
 # Compose reads the variables like ${POSTGRES_USER} from the .env file next to this file.
 # Copy .env.example to .env first.
+
+# Settings that "migrate" and "backend" share. "&backend" gives this block a name, and
+# "<<: *backend" copies it into a service. Compose ignores keys that start with "x-".
+x-backend: &backend
+  build: ./backend
+  image: task-manager-backend
+  environment:
+    # Inside Docker, the host is the service name "db". The DATABASE_URL in .env uses localhost,
+    # and in a container that means the container itself.
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+    ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
 
 services:
   db:
@@ -31,6 +44,51 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+
+  # Updates the database tables, and then stops. "Exited (0)" is the normal status.
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    <<: *backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      # Start only after the migrations succeeded, so the code and the tables always match.
+      migrate:
+        condition: service_completed_successfully
+    # No "ports": only the other containers can reach the backend. Browsers go through nginx.
+    healthcheck:
+      # The image has no curl, so Python sends the request. It fails when /ready is not 200.
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+      start_interval: 1s # check every second during the start
+
+  # nginx: serves the React app and sends /api to the backend.
+  frontend:
+    build: ./frontend
+    image: task-manager-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+      start_interval: 1s
 
 volumes:
   db-data:
