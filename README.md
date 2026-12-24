@@ -14,6 +14,7 @@ A full-stack web app to manage your tasks, built with FastAPI, PostgreSQL, React
 - Create, edit and delete tasks with a priority, a status and a due date
 - Filter by status and priority, search in titles, sort, and use pages
 - Every user sees only their own tasks
+- Dark mode, and a layout for phones
 
 ## Tech stack
 
