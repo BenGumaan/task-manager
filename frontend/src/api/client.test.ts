@@ -81,3 +81,9 @@ test('throws a readable ApiError when the server cannot be reached', async () =>
   expect(error).toBeInstanceOf(ApiError)
   expect(error).toMatchObject({ status: 0 })
 })
+
+test('throws an ApiError when a successful answer is not JSON', async () => {
+  fetchMock.mockResolvedValue(new Response('<html>Please wait</html>'))
+
+  await expect(request('/tasks')).rejects.toThrow('The server sent an unexpected answer')
+})

@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 
+from app.core.config import Settings, get_settings
 from app.core.security import InvalidAccessTokenError, decode_access_token
 from app.db.session import DbSession
 from app.models.user import User
@@ -37,3 +38,17 @@ def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], db: DbSessio
 
 # Use it in a route like this: `def my_route(current_user: CurrentUser)`.
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def require_demo_mode(settings: Annotated[Settings, Depends(get_settings)]) -> None:
+    """Hide a route when this is not the public demo."""
+    if not settings.demo_mode:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+
+
+def refuse_in_demo_mode(settings: Annotated[Settings, Depends(get_settings)]) -> None:
+    """Turn a route off in the public demo."""
+    if settings.demo_mode:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="This is not available in the demo."
+        )

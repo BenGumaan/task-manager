@@ -414,6 +414,10 @@ label > select {
   background: var(--info-soft);
 }
 
+.demo-notice {
+  margin-bottom: 1.5rem;
+}
+
 div.error {
   display: grid;
   justify-items: start;

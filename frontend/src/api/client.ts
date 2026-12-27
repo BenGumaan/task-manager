@@ -57,7 +57,12 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   if (response.status === 204) {
     return undefined as T // DELETE has no response body
   }
-  return (await response.json()) as T
+  try {
+    return (await response.json()) as T
+  } catch {
+    // Not JSON, for example the "please wait" page of a hosting company.
+    throw new ApiError(response.status, 'The server sent an unexpected answer. Try again.')
+  }
 }
 
 /** FastAPI sends { detail: "text" }, or { detail: [{ loc, msg }] } for a 422. */

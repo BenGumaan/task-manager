@@ -49,5 +49,6 @@ project changes.
 - After a change in the API: `cd frontend && npm run generate:api` (updates `src/api/schema.d.ts`)
 - End-to-end tests: `cd frontend && npm run e2e:up && npm run test:e2e && npm run e2e:down` (a separate copy of the app on port 8090)
 - Full stack: `docker compose up --build`
+- Public demo: `render.yaml` (Render + Neon); `DEMO_MODE=true` in the backend and `VITE_DEMO_MODE=true` in the frontend build
 - Kubernetes (dev): `./k8s/deploy-dev.sh` (cluster, images and app; http://localhost:8081)
 - Only the Kubernetes files: `kubectl apply -k k8s/overlays/dev` (delete the `migrate` Job first if it changed)
