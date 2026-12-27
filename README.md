@@ -6,6 +6,8 @@
 
 A full-stack web app to manage your tasks, built with FastAPI, PostgreSQL, React and TypeScript.
 
+**[Try the live demo](https://task-manager-demo-rd9b.onrender.com)** with one click, without registration. The first start can take about a minute, because the free server sleeps when nobody uses it.
+
 ![The task page with a form for a new task, filters, and three tasks](docs/images/tasks.png)
 
 ## Features
@@ -125,7 +127,7 @@ flowchart LR
 
 ## Public demo
 
-[`render.yaml`](render.yaml) describes a free public demo: the frontend and the backend on [Render](https://render.com), and the database on [Neon](https://neon.com). A merge to `main` is deployed when all CI checks are green.
+[`render.yaml`](render.yaml) describes the free [public demo](https://task-manager-demo-rd9b.onrender.com): the frontend and the backend on [Render](https://render.com), and the database on [Neon](https://neon.com). A merge to `main` is deployed when all CI checks are green.
 
 The demo runs with `DEMO_MODE=true` (backend) and `VITE_DEMO_MODE=true` (frontend):
 
