@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The .env file lives in the repository root, next to compose.yaml:
@@ -40,6 +40,23 @@ class Settings(BaseSettings):
 
     # "json" for programs that collect logs, "text" for people during development.
     log_format: Literal["json", "text"] = "json"
+
+    # For a public website: visitors get a temporary account with one click, and nobody can
+    # register or log in. So the website stores no email addresses or passwords of visitors.
+    demo_mode: bool = False
+
+    @field_validator("database_url")
+    @classmethod
+    def use_psycopg(cls, url: str) -> str:
+        """Choose the psycopg 3 driver when the URL does not name a driver.
+
+        Hosting companies give a URL that starts with postgresql:// or postgres://. SQLAlchemy
+        would then look for psycopg2, which is not installed.
+        """
+        scheme, separator, rest = url.partition("://")
+        if scheme in ("postgresql", "postgres"):
+            scheme = "postgresql+psycopg"
+        return scheme + separator + rest
 
 
 @lru_cache

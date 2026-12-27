@@ -40,7 +40,7 @@ WORKDIR /app
 
 # The files belong to root, so the app can read its own code but not change it.
 COPY --from=build /app/.venv .venv
-COPY alembic.ini ./
+COPY alembic.ini start-with-migrations.sh ./
 COPY alembic alembic
 COPY app app
 

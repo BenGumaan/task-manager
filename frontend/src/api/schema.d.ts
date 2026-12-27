@@ -46,6 +46,29 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/auth/demo': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Start Demo
+     * @description Create a temporary account with example tasks, and return its access token.
+     *
+     *     It works only when DEMO_MODE is on. The visitor has no password and cannot log in again, so
+     *     the token stays valid as long as the account exists.
+     */
+    post: operations['start_demo_api_v1_auth_demo_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/users/me': {
     parameters: {
       query?: never
@@ -436,6 +459,26 @@ export interface operations {
           [name: string]: unknown
         }
         content?: never
+      }
+    }
+  }
+  start_demo_api_v1_auth_demo_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Token']
+        }
       }
     }
   }

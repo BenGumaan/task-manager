@@ -20,6 +20,8 @@ class User(Base):
     # The Argon2 hash. The real password is never stored.
     hashed_password: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Only for the temporary accounts of the public demo (see app/services/demo.py).
+    demo_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     def __repr__(self) -> str:
         """Only the id: no email or password hash in the logs."""

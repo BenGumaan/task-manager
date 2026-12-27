@@ -123,6 +123,16 @@ flowchart LR
 
 `kind delete cluster --name task-manager` removes the cluster **and its data**.
 
+## Public demo
+
+[`render.yaml`](render.yaml) describes a free public demo: the frontend and the backend on [Render](https://render.com), and the database on [Neon](https://neon.com). A merge to `main` is deployed when all CI checks are green.
+
+The demo runs with `DEMO_MODE=true` (backend) and `VITE_DEMO_MODE=true` (frontend):
+
+- **No registration:** a visitor gets a temporary account with example tasks in one click. So the demo stores no email addresses or passwords of visitors.
+- **Limits, because everybody can use it:** an account works for 24 hours and can have 100 tasks. There are at most 200 accounts, and a new visitor replaces the oldest one.
+- **The server sleeps when nobody uses it.** The page wakes it up and explains the waiting time.
+
 ## Run the tests
 
 The backend tests need the development database (`docker compose up -d --wait db`). They use their own test database, so your data is safe.
@@ -157,12 +167,13 @@ After a merge to `main`, the tested images are published to the GitHub Container
 
 ## API overview
 
-All paths start with `/api/v1`. Every request except register and login needs the header `Authorization: Bearer <token>`.
+All paths start with `/api/v1`. Every request except register, login and demo needs the header `Authorization: Bearer <token>`.
 
 | Method | Path | What it does |
 |---|---|---|
 | `POST` | `/auth/register` | Create an account |
 | `POST` | `/auth/login` | Get an access token |
+| `POST` | `/auth/demo` | Start a demo (only when `DEMO_MODE` is on) |
 | `GET` | `/users/me` | Show the logged-in user |
 | `GET` | `/tasks` | List tasks, with filters, sorting and pages |
 | `POST` | `/tasks` | Create a task |

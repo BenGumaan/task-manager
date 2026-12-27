@@ -18,7 +18,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 REQUEST_ID_HEADER = "X-Request-ID"
 # Kubernetes and Docker call these every few seconds. Only log them when they fail.
-HEALTH_PATHS = {"/health", "/ready"}
+HEALTH_PATHS = {"/health", "/ready", "/api/v1/health"}
 
 # A ContextVar has a separate value for every request, also when many run at the same time.
 _request_id: ContextVar[str | None] = ContextVar("request_id", default=None)

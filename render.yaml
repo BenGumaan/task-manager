@@ -1,0 +1,61 @@
+# The public demo on https://render.com. Render reads this file and creates both services.
+# The database is not in this file: it runs on https://neon.com, because a free database on
+# Render is deleted after 30 days.
+services:
+  # The backend: FastAPI in Docker. The free plan stops it after 15 minutes without visitors.
+  - type: web
+    name: task-manager-demo-api
+    runtime: docker
+    plan: free
+    region: frankfurt # close to the database
+    rootDir: backend # only a change in this folder starts a new deployment
+    dockerCommand: ./start-with-migrations.sh
+    autoDeployTrigger: checksPass # deploy main only when all CI checks are green
+    # Not /ready: that one asks the database every few seconds, so the free database could never
+    # go to sleep and would use all its free hours.
+    healthCheckPath: /health
+    envVars:
+      - key: DEMO_MODE
+        value: 'true'
+      - key: DATABASE_URL
+        sync: false # a secret: Render asks for it once, and it is never in Git
+      - key: SECRET_KEY
+        generateValue: true # Render creates a random value
+
+  # The frontend: only files, so it is always fast and never sleeps.
+  - type: web
+    name: task-manager-demo
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: VITE_DEMO_MODE
+        value: 'true'
+      - key: NODE_VERSION
+        value: '26'
+    routes:
+      # The browser sees one website, so it needs no CORS. If Render gives the backend another
+      # name, change this address.
+      - type: rewrite
+        source: /api/*
+        destination: https://task-manager-demo-api.onrender.com/api/*
+      # React Router handles all other paths.
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers: # the same as in frontend/nginx.conf
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: same-origin
+      # The file names change with every build, so the browser can keep these files for a year.
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable

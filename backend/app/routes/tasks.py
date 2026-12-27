@@ -18,7 +18,9 @@ from app.db.session import DbSession
 from app.models.task import Task
 from app.routes.dependencies import CurrentUser
 from app.schemas.task import TaskCreate, TaskListParams, TaskPage, TaskRead, TaskUpdate
+from app.services import demo as demo_service
 from app.services import tasks as task_service
+from app.services.demo import DemoTaskLimitError
 from app.services.tasks import TaskNotFoundError
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
@@ -35,6 +37,10 @@ def _not_found(error: TaskNotFoundError) -> HTTPException:
 @router.post("", response_model=TaskRead, status_code=status.HTTP_201_CREATED)
 def create_task(data: TaskCreate, db: DbSession, current_user: CurrentUser) -> Task:
     """Create a new task. It always starts with status "todo"."""
+    try:
+        demo_service.check_task_limit(db, current_user)
+    except DemoTaskLimitError as error:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(error)) from None
     return task_service.create_task(db, current_user.id, data)
 
 

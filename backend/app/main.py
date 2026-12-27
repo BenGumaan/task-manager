@@ -55,7 +55,10 @@ app.include_router(users.router, prefix=API_PREFIX)
 app.include_router(tasks.router, prefix=API_PREFIX)
 
 
+# The website can only reach paths that start with /api. The demo website uses the second path
+# to wake up the server, because free hosting stops a server that nobody uses.
 @app.get("/health", tags=["health"])
+@app.get(f"{API_PREFIX}/health", include_in_schema=False)
 def health() -> dict[str, str]:
     """Liveness check: returns 200 when the app is running.
 
